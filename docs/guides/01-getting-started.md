@@ -4,34 +4,31 @@ Blokd pairs a browser-native generator runtime with Vite+ for development, testi
 
 ---
 
-## 1. Install Vite+ (`vp`)
+## 1. Create and run an app
 
-If you don't already have Vite+ installed globally:
+Use Node.js 20.19 or later. The starter declares Vite+ as a development dependency. Installing the app’s dependencies gives its npm scripts access to the project’s own version of Vite+.
 
-```bash
-# macOS / Linux
-curl -fsSL https://vite.plus | bash
-
-# Windows (PowerShell)
-irm https://vite.plus/ps1 | iex
-```
-
----
-
-## 2. Scaffold a New App in 30 Seconds
-
-```bash
-vp dlx @fierst/blokd my-app
+```sh
+npx blokd my-app
 cd my-app
-vp install
-vp dev
+npm install
+npm run dev
 ```
 
-_(From inside the Blokd repo itself, you can also run `node bin/create.mjs my-app`.)_
+Open the local URL printed by the dev server. Edit `src/main.tsx`, then try the counter in `src/counter.tsx`. Run `npm run build` to write a production build to `dist/`, and `npm run preview` to serve that build locally.
 
-The CLI names are `blokd` and `create-blokd`. The default target is `my-blokd-app`. Use an empty directory. The optional `--force` flag overwrites matching starter files in an existing directory. Scaffolding copies files and leaves dependency installation to you.
+Run `npx blokd --help` for scaffold options. With no directory argument, the launcher creates `my-blokd-app`. Use an empty directory unless you intend to overwrite matching starter files with `--force`.
 
-Open the URL printed by `vp dev`. Edit `src/main.tsx`, then click the button from `src/counter.tsx` to see local state persist. To add an optional Blokd UI button, run `npm run ui -- add button`, install the dependencies printed by the CLI and import `Button` from `./ui/button`. Run `vp build` to create the static client site in `dist/` and `vp preview` to try it locally. Configure your static host to serve `index.html` for client routes.
+## 2. Add a UI component
+
+From the new app’s directory, run:
+
+```sh
+npx blokd-ui add button
+npm install @lucide/icons
+```
+
+Import `Button` from `./ui/button` in `src/main.tsx`. The installer copies the source and its theme and icon helpers into `src/ui`. Run `npx blokd-ui list` to browse other components.
 
 ---
 

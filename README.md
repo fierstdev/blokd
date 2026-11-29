@@ -25,7 +25,7 @@ vp check     # Format + lint + TypeScript 7 check
 vp pack      # Build publishable ESM + .d.ts into dist/
 ```
 
-Generated apps include an optional Blokd UI command. Run `npm run ui -- add button` from the app, install the dependencies listed by the CLI, and import `Button` from `./ui/button` in `src/main.tsx`. The starter loads `src/ui/theme.css` as soon as it exists. Plain Blokd apps can use the starter without installing any UI components.
+The starter installs Vite+ locally with its development dependencies. Run `npx blokd-ui add button` from the app, install the dependencies listed by the CLI, and import `Button` from `./ui/button` in `src/main.tsx`. The starter loads `src/ui/theme.css` as soon as it exists. Plain Blokd apps can use the starter without installing any UI components.
 
 ## Layout
 
