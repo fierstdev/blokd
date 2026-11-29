@@ -17,15 +17,14 @@ Blokd pairs a browser-native generator runtime with Vite+ for development, testi
 Use Node.js 20.19 or later. The starter declares Vite+ as a development dependency. Installing the app’s dependencies gives its npm scripts access to the project’s own version of Vite+.
 
 ```sh
-npx blokd my-app
+npx blokd my-app --install
 cd my-app
-npm install
 npm run dev
 ```
 
 Open the local URL printed by the dev server. Edit `src/main.tsx`, then try the counter in `src/counter.tsx`. Run `npm run build` to write a production build to `dist/`, and `npm run preview` to serve that build locally.
 
-Run `npx blokd --help` for scaffold options. With no directory argument, the launcher creates `my-blokd-app`. Use an empty directory unless you intend to overwrite matching starter files with `--force`.
+The optional `--install` flag (short form `-i`) runs `npm install` inside the new app. Omit it to scaffold only. If installation fails, run `npm install` in the generated directory to retry. Run `npx blokd --help` for scaffold options. With no directory argument, the launcher creates `my-blokd-app`. Use an empty directory unless you intend to overwrite matching starter files with `--force`.
 
 ## 2. Add a UI component
 

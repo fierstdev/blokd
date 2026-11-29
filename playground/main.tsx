@@ -110,7 +110,7 @@ export function* HomeView() {
 
   const copyInstall = async () => {
     try {
-      await navigator.clipboard?.writeText('npx blokd my-app');
+      await navigator.clipboard?.writeText('npx blokd my-app --install');
       copied = true;
     } catch {
       copied = false;
@@ -130,7 +130,7 @@ export function* HomeView() {
               by Vite+.
             </p>
             <div class="install-bar">
-              <span>$ npx blokd my-app</span>
+              <span>$ npx blokd my-app --install</span>
               <button class="btn" onClick={copyInstall}>
                 {copied ? 'Copied' : 'Copy'}
               </button>
