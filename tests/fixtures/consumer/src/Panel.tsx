@@ -1,5 +1,5 @@
-import { render, type Ctx, type View } from '@fierst/aster';
-import { useParams } from '@fierst/aster/router';
+import { render, type Ctx, type View } from '@fierst/blokd';
+import { useParams } from '@fierst/blokd/router';
 
 export function* NativeForm() {
   const defaults: Record<string, string> = { value: 'spread' };

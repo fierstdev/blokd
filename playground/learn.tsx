@@ -1,4 +1,4 @@
-import { type Ctx } from '@fierst/aster';
+import { type Ctx } from '@fierst/blokd';
 import { LESSONS } from './lessons.ts';
 import { compileLesson, mountSandbox } from './sandbox.ts';
 

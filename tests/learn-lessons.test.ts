@@ -38,7 +38,7 @@ describe('Interactive /learn Curriculum & llms.txt', () => {
     }
   });
 
-  it('ships a complete llms.txt at repo root covering all core Aster idioms', () => {
+  it('ships a complete llms.txt at repo root covering all core Blokd idioms', () => {
     const llms = fs.readFileSync(path.join(ROOT, 'llms.txt'), 'utf-8');
     expect(llms).toContain('function*');
     expect(llms).toContain('for (props of ctx)');

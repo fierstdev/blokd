@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-23
-- **Deciders:** Aster Core
+- **Deciders:** Blokd Core
 
 ## Context
 
@@ -15,7 +15,7 @@ Both paradigms treat JavaScript components as stateless functions that must inve
 
 ## Decision
 
-Aster adopts **JavaScript Generator Components (`function*` and `async function*`)** paired with **compile-time Slot-Compiled `<template>` Patching**:
+Blokd adopts **JavaScript Generator Components (`function*` and `async function*`)** paired with **compile-time Slot-Compiled `<template>` Patching**:
 
 - **Stateful components** are standard ES6 `function*` generators. Everything before the `for (props of ctx)` loop runs once (setup); everything inside the loop runs on each update with fresh `props` and fresh derived `const` values.
 - **Stateless/presentational components** remain plain `function` components (zero generator allocation overhead in large lists).

@@ -1,9 +1,9 @@
 {
-  "name": "@fierst/aster",
+  "name": "@fierst/blokd",
   "version": "1.2.3",
   "description": "Browser-native, zero-VDOM web framework by Fierst LLC powered by Generator Components (function*), Slot-Compiled Templates, Unified Web Components, and Automatic Lazy Revival — built on Vite+.",
   "keywords": [
-    "aster",
+    "blokd",
     "astro",
     "fierst",
     "framework",
@@ -14,19 +14,19 @@
     "web-components",
     "zero-vdom"
   ],
-  "homepage": "https://aster.fierst.dev",
+  "homepage": "https://blokd.dev",
   "bugs": {
-    "url": "https://github.com/fierstdev/aster/issues"
+    "url": "https://github.com/fierstdev/blokd/issues"
   },
   "license": "MIT",
   "author": "Fierst LLC <hello@fierst.dev>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fierstdev/aster.git"
+    "url": "git+https://github.com/fierstdev/blokd.git"
   },
   "bin": {
-    "aster": "bin/create.mjs",
-    "create-aster": "bin/create.mjs"
+    "blokd": "bin/create.mjs",
+    "create-blokd": "bin/create.mjs"
   },
   "files": [
     "dist",
@@ -79,7 +79,8 @@
     "./astro/client": {
       "types": "./dist/astro/client.d.mts",
       "import": "./dist/astro/client.mjs"
-    }
+    },
+    "./create": "./bin/create.mjs"
   },
   "scripts": {
     "dev": "vp dev",

@@ -1,0 +1,11 @@
+{
+  "name": "blokd",
+  "version": "1.2.3",
+  "description": "Create a Blokd web framework project",
+  "license": "MIT",
+  "homepage": "https://blokd.dev",
+  "repository": {"type": "git", "url": "git+https://github.com/fierstdev/blokd.git", "directory": "cli-package"},
+  "type": "module",
+  "bin": {"blokd": "./cli.mjs"},
+  "dependencies": {"@fierst/blokd": "1.2.3"}
+}

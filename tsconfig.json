@@ -10,17 +10,17 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@fierst/aster",
+    "jsxImportSource": "@fierst/blokd",
     "paths": {
-      "@fierst/aster": ["./src/index.ts"],
-      "@fierst/aster/jsx-runtime": ["./src/jsx-runtime.ts"],
-      "@fierst/aster/router": ["./src/router.ts"],
-      "@fierst/aster/ssr": ["./src/ssr.ts"],
-      "@fierst/aster/revive": ["./src/revive.ts"],
-      "@fierst/aster/vite": ["./src/vite.ts"],
-      "@fierst/aster/astro": ["./src/astro/index.ts"],
-      "@fierst/aster/astro/server": ["./src/astro/server.ts"],
-      "@fierst/aster/astro/client": ["./src/astro/client.ts"]
+      "@fierst/blokd": ["./src/index.ts"],
+      "@fierst/blokd/jsx-runtime": ["./src/jsx-runtime.ts"],
+      "@fierst/blokd/router": ["./src/router.ts"],
+      "@fierst/blokd/ssr": ["./src/ssr.ts"],
+      "@fierst/blokd/revive": ["./src/revive.ts"],
+      "@fierst/blokd/vite": ["./src/vite.ts"],
+      "@fierst/blokd/astro": ["./src/astro/index.ts"],
+      "@fierst/blokd/astro/server": ["./src/astro/server.ts"],
+      "@fierst/blokd/astro/client": ["./src/astro/client.ts"]
     }
   },
   "include": ["src", "playground", "tests", "vite.config.ts"]

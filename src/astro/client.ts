@@ -1,6 +1,6 @@
-// Aster Astro Client Renderer (`@fierst/aster/astro/client`)
-// Hydrates `<astro-island>` elements in-place using Aster's `claim()` (or fresh `render()`
-// for `client:only="aster"`), and cleans up deterministically on `astro:unmount`.
+// Blokd Astro Client Renderer (`@fierst/blokd/astro/client`)
+// Hydrates `<astro-island>` elements in-place using Blokd's `claim()` (or fresh `render()`
+// for `client:only="blokd"`), and cleans up deterministically on `astro:unmount`.
 
 import { claim, render, _comp } from '../runtime.ts';
 import { mergeAstroProps } from './slots.ts';
@@ -11,7 +11,7 @@ export interface AstroClientOptions {
   client: 'load' | 'idle' | 'visible' | 'media' | 'only' | string;
 }
 
-export default function hydrateAster(element: HTMLElement) {
+export default function hydrateBlokd(element: HTMLElement) {
   return async (
     Component: any,
     props: Record<string, any> = {},

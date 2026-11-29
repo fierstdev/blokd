@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import aster from '../src/vite.ts';
+import blokd from '../src/vite.ts';
 import { scaffoldProject } from '../bin/create.mjs';
 
-describe('@fierst/aster/vite Production Island Manifest & HMR', () => {
-  it('emits preserved island chunks and aster-manifest.json on client build', () => {
-    const plugin = aster();
+describe('@fierst/blokd/vite Production Island Manifest & HMR', () => {
+  it('emits preserved island chunks and blokd-manifest.json on client build', () => {
+    const plugin = blokd();
     plugin.configResolved({ root: '/repo', base: '/', command: 'build', build: { ssr: false } });
     plugin.buildStart.call({ emitFile: (chunk: { name: string }) => chunk.name });
 
@@ -19,7 +19,7 @@ describe('@fierst/aster/vite Production Island Manifest & HMR', () => {
       '/repo/src/Counter.tsx',
     );
 
-    expect(transformed?.code).toContain('Counter.__asterSrc = "/src/Counter.tsx#Counter"');
+    expect(transformed?.code).toContain('Counter.__blokdSrc = "/src/Counter.tsx#Counter"');
     expect(transformed?.code).not.toContain('import.meta.hot');
     expect(transformed?.map?.version).toBe(3);
     expect(emittedChunks).toEqual([
@@ -45,16 +45,16 @@ describe('@fierst/aster/vite Production Island Manifest & HMR', () => {
     );
 
     expect(emittedAssets.length).toBe(1);
-    expect(emittedAssets[0].fileName).toBe('aster-manifest.json');
+    expect(emittedAssets[0].fileName).toBe('blokd-manifest.json');
     expect(JSON.parse(emittedAssets[0].source)).toEqual({
-      '@fierst/aster': '/assets/aster-runtime.js',
-      '@fierst/aster/revive': '/assets/aster-revive.js',
+      '@fierst/blokd': '/assets/blokd-runtime.js',
+      '@fierst/blokd/revive': '/assets/blokd-revive.js',
       '/src/Counter.tsx': '/assets/Counter-Ab12Cd.js',
     });
   });
 
   it('injects HMR self-accept wiring during dev serve', () => {
-    const plugin = aster();
+    const plugin = blokd();
     plugin.configResolved({ root: '/repo', base: '/', command: 'serve' });
     const transformed = plugin.transform.call(
       {},
@@ -62,13 +62,13 @@ describe('@fierst/aster/vite Production Island Manifest & HMR', () => {
       '/repo/src/Counter.tsx',
     );
     expect(transformed?.code).toContain('import.meta.hot.accept');
-    expect(transformed?.code).toContain('__asterHmrAccept("/src/Counter.tsx"');
+    expect(transformed?.code).toContain('__blokdHmrAccept("/src/Counter.tsx"');
   });
 });
 
-describe('create-aster Project Scaffolder', () => {
-  it('scaffolds a complete Vite+ Aster project with interpolated package name', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aster-create-'));
+describe('create-blokd Project Scaffolder', () => {
+  it('scaffolds a complete Vite+ Blokd project with interpolated package name', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'blokd-create-'));
     try {
       const res = scaffoldProject('demo-app', tmp);
       expect(res.pkgName).toBe('demo-app');
@@ -83,7 +83,7 @@ describe('create-aster Project Scaffolder', () => {
 
       const pkg = JSON.parse(fs.readFileSync(path.join(res.targetDir, 'package.json'), 'utf-8'));
       expect(pkg.name).toBe('demo-app');
-      expect(pkg.dependencies['@fierst/aster']).toBeTruthy();
+      expect(pkg.dependencies['@fierst/blokd']).toBeTruthy();
 
       // Refuses to overwrite non-empty dir without --force
       expect(() => scaffoldProject('demo-app', tmp)).toThrow(/already exists/);

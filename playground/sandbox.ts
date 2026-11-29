@@ -13,7 +13,7 @@ import {
   scope,
   html,
   render,
-} from '@fierst/aster';
+} from '@fierst/blokd';
 import { compileJSX } from './compiler.ts';
 import { parseModule } from 'meriyah';
 import { SlotEmitter } from '../src/compiler.ts';
@@ -43,7 +43,7 @@ const RUNTIME_SCOPE = {
 /** Compile the editor source for display without running it. */
 export function compileLesson(source: string): string {
   return compileJSX(source, {
-    runtimeImport: '@fierst/aster',
+    runtimeImport: '@fierst/blokd',
     moduleUrl: '/learn/App.jsx',
   });
 }
@@ -58,15 +58,15 @@ export function compileSandboxCode(source: string): SandboxCompileOutput {
   // must execute exactly as they appear in the Compiled Slots pane.
   for (const stmt of parseModule(compiled, { ranges: true, preserveParens: true }).body) {
     if (stmt.type === 'ImportDeclaration') {
-      if (stmt.source.value !== '@fierst/aster')
-        throw new SyntaxError('The lesson preview supports imports from @fierst/aster only.');
+      if (stmt.source.value !== '@fierst/blokd')
+        throw new SyntaxError('The lesson preview supports imports from @fierst/blokd only.');
       for (const spec of stmt.specifiers) {
         if (spec.type !== 'ImportSpecifier')
-          throw new SyntaxError('Use named Aster imports in the lesson preview.');
+          throw new SyntaxError('Use named Blokd imports in the lesson preview.');
         const name = spec.imported.type === 'Identifier' ? spec.imported.name : spec.imported.value;
         const index = keys.indexOf(name);
         if (index === -1)
-          throw new SyntaxError(`The lesson preview does not provide the Aster export "${name}".`);
+          throw new SyntaxError(`The lesson preview does not provide the Blokd export "${name}".`);
         imports.push(`const ${spec.local.name} = arguments[${index}];`);
       }
     } else if (stmt.type === 'ExportDefaultDeclaration') {

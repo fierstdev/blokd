@@ -76,7 +76,7 @@ export const LESSONS: readonly Lesson[] = [
     subtitle: 'No hooks, no setters, no compiler runes.',
     concept: 'function* + let',
     explanation: [
-      'In Aster, stateful components are standard JavaScript generator functions (`function*`). Everything before the `for (;;)` loop runs once as setup; everything inside runs whenever an event fires.',
+      'In Blokd, stateful components are standard JavaScript generator functions (`function*`). Everything before the `for (;;)` loop runs once as setup; everything inside runs whenever an event fires.',
       'Local state is an ordinary `let` variable, and derived values are ordinary `const` declarations—always fresh, with zero `useState`, `.value`, or `() =>` thunks.',
     ],
     task: 'Add a `const doubled = count * 2` badge and a Reset button that sets `count = 0`.',
@@ -119,7 +119,7 @@ export const LESSONS: readonly Lesson[] = [
     subtitle: 'Receiving live updates from a parent component.',
     concept: 'for (props of ctx)',
     explanation: [
-      'When a stateful component accepts props, iterate `for (props of ctx)` instead of `for (;;)`. Every time the parent re-yields with new props, Aster resumes the loop with the latest `props` object.',
+      'When a stateful component accepts props, iterate `for (props of ctx)` instead of `for (;;)`. Every time the parent re-yields with new props, Blokd resumes the loop with the latest `props` object.',
       'Child event callbacks (`on*`) passed from a parent automatically schedule a microtask refresh on the parent—no manual `ctx.refresh()` needed.',
     ],
     task: 'Pass `step={step}` from `App` to `Counter` and increment `count += props.step` inside `Counter`.',
@@ -188,7 +188,7 @@ function* App() {
     concept: 'bind:value + key',
     explanation: [
       '`bind:value={draft}` and `bind:checked={item.done}` compile directly into getter/setter tuples—no boilerplate `value` + `onInput` handlers.',
-      'Lists use plain JavaScript `.map()` with a `key` attribute. Under the hood, Aster reconciles arrays with an O(n log n) Longest Increasing Subsequence (LIS) diff so DOM nodes move minimally and never lose focus.',
+      'Lists use plain JavaScript `.map()` with a `key` attribute. Under the hood, Blokd reconciles arrays with an O(n log n) Longest Increasing Subsequence (LIS) diff so DOM nodes move minimally and never lose focus.',
     ],
     task: 'Add a checkbox with `bind:checked={item.done}` and show how many items remain open.',
     starter: `function* App() {
@@ -365,7 +365,7 @@ function* App() {
       'Use `let` for local state and `signal()` only when sharing state across components. Reading `step()` inside any `function*` automatically subscribes that generator.',
       'Wrap any component with `defineElement(tag, Comp, { props, shadow, styles })` to expose it as a standard Web Component—typed attribute coercion and Shadow DOM styles included.',
     ],
-    task: 'Add a `+10` step button and watch both `<BadgeCounter />` and `<aster-learn-counter>` react in lockstep.',
+    task: 'Add a `+10` step button and watch both `<BadgeCounter />` and `<blokd-learn-counter>` react in lockstep.',
     starter: `const step = signal(1);
 
 function* BadgeCounter(props, ctx) {
@@ -380,7 +380,7 @@ function* BadgeCounter(props, ctx) {
   }
 }
 
-defineElement('aster-learn-counter', BadgeCounter, {
+defineElement('blokd-learn-counter', BadgeCounter, {
   props: { start: 'number', label: 'string' },
   shadow: true,
   styles: css\`
@@ -407,7 +407,7 @@ function* App() {
         </div>
         <div class="demo-box">
           <BadgeCounter start={0} label="JSX" />
-          <aster-learn-counter start="0" label="Shadow WC"></aster-learn-counter>
+          <blokd-learn-counter start="0" label="Shadow WC"></blokd-learn-counter>
         </div>
       </div>
     );
@@ -427,7 +427,7 @@ function* BadgeCounter(props, ctx) {
   }
 }
 
-defineElement('aster-learn-counter', BadgeCounter, {
+defineElement('blokd-learn-counter', BadgeCounter, {
   props: { start: 'number', label: 'string' },
   shadow: true,
   styles: css\`
@@ -455,7 +455,7 @@ function* App() {
         </div>
         <div class="demo-box">
           <BadgeCounter start={0} label="JSX" />
-          <aster-learn-counter start="0" label="Shadow WC"></aster-learn-counter>
+          <blokd-learn-counter start="0" label="Shadow WC"></blokd-learn-counter>
         </div>
       </div>
     );
@@ -469,7 +469,7 @@ function* App() {
     subtitle: 'Straight-line loading states, auto-abort on prop change, and generator recovery.',
     concept: 'async function* + ErrorBoundary',
     explanation: [
-      'Write `async function*` to yield a loading skeleton, `await` async work with `ctx.signal`, and yield the resolved view. Whenever props change, Aster aborts the stale run automatically.',
+      'Write `async function*` to yield a loading skeleton, `await` async work with `ctx.signal`, and yield the resolved view. Whenever props change, Blokd aborts the stale run automatically.',
       'Because uncaught errors close a JavaScript generator (`done: true`), `<ErrorBoundary>` remounts a fresh generator instance cleanly when `reset()` is called.',
     ],
     task: 'Switch between Ada, Grace, and the Failing profile, then click Retry inside `<ErrorBoundary>`.',

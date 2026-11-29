@@ -1,9 +1,9 @@
 import './styles.css';
 import { ProfileDemo } from './profile-editor.tsx';
 import llmsTxt from '../llms.txt?raw';
-import { signal, render, defineElement, css, ErrorBoundary, type Ctx } from '@fierst/aster';
-import { Router, useLocation, type RouteDef } from '@fierst/aster/router';
-import { renderToString } from '@fierst/aster/ssr';
+import { signal, render, defineElement, css, ErrorBoundary, type Ctx } from '@fierst/blokd';
+import { Router, useLocation, type RouteDef } from '@fierst/blokd/router';
+import { renderToString } from '@fierst/blokd/ssr';
 async function* LearnPage() {
   const { LearnView } = await import('./learn.tsx');
   yield <LearnView />;
@@ -35,7 +35,7 @@ export function* Counter(props: { start?: number; label?: string }, ctx: Ctx) {
   }
 }
 
-defineElement('aster-counter', Counter, {
+defineElement('blokd-counter', Counter, {
   props: { start: 'number', label: 'string' },
   shadow: true,
   styles: css`
@@ -110,7 +110,7 @@ export function* HomeView() {
 
   const copyInstall = async () => {
     try {
-      await navigator.clipboard?.writeText('vp dlx @fierst/aster my-app');
+      await navigator.clipboard?.writeText('vp dlx @fierst/blokd my-app');
       copied = true;
     } catch {
       copied = false;
@@ -122,7 +122,7 @@ export function* HomeView() {
       <div style="display:grid; gap:2.25rem">
         <section class="hero">
           <div>
-            <span class="eyebrow">Aster by Fierst LLC · Zero Runtime Dependencies</span>
+            <span class="eyebrow">Blokd by Fierst LLC · Zero Runtime Dependencies</span>
             <h1>The browser-native generator framework.</h1>
             <p class="lead">
               Write stateful UI with plain <code>let</code> inside <code>function*</code>, delegate
@@ -130,7 +130,7 @@ export function* HomeView() {
               by Vite+.
             </p>
             <div class="install-bar">
-              <span>$ vp dlx @fierst/aster my-app</span>
+              <span>$ vp dlx @fierst/blokd my-app</span>
               <button class="btn" onClick={copyInstall}>
                 {copied ? 'Copied' : 'Copy'}
               </button>
@@ -261,7 +261,7 @@ export function* ShowcaseView() {
   const tasks: Task[] = [
     { id: '1', title: 'LIS minimal-move keyed list reconciliation', done: true },
     { id: '2', title: 'Click Delete to test native `yield*` confirmation flow', done: false },
-    { id: '3', title: 'Inspect automatic SSR `<aster-island>` + range anchors below', done: false },
+    { id: '3', title: 'Inspect automatic SSR `<blokd-island>` + range anchors below', done: false },
   ];
 
   const add = (e: SubmitEvent) => {
@@ -303,7 +303,7 @@ export function* ShowcaseView() {
           </div>
           <input bind:value={label} placeholder="Live label prop..." />
           <Counter start={10} label={label} />
-          <aster-counter start="10" label={label}></aster-counter>
+          <blokd-counter start="10" label={label}></blokd-counter>
         </section>
 
         <section class="card">
@@ -340,25 +340,25 @@ export function* ShowcaseView() {
           <h2>Native 2026 HTML Controls (0 B JS)</h2>
           <p class="muted">
             <code>&lt;dialog closedby="any"&gt;</code> and <code>popover</code> are typed
-            first-class in <code>@fierst/aster/jsx-runtime</code>.
+            first-class in <code>@fierst/blokd/jsx-runtime</code>.
           </p>
           <div class="row">
-            <button class="btn" popovertarget="aster-tip">
+            <button class="btn" popovertarget="blokd-tip">
               Toggle Native Popover
             </button>
             <button
               class="btn"
               onClick={() =>
-                (document.getElementById('aster-modal') as HTMLDialogElement)?.showModal()
+                (document.getElementById('blokd-modal') as HTMLDialogElement)?.showModal()
               }
             >
               Open Native Dialog
             </button>
           </div>
-          <div id="aster-tip" popover="auto">
+          <div id="blokd-tip" popover="auto">
             <strong>Zero-JS Popover</strong> — light-dismisses on outside click or Esc natively.
           </div>
-          <dialog id="aster-modal" closedby="any">
+          <dialog id="blokd-modal" closedby="any">
             <h3>Native &lt;dialog&gt;</h3>
             <p class="muted">
               Focus trapping, backdrop blur, and Esc-to-close are built into the browser.
@@ -385,7 +385,7 @@ const CHEAT_SHEET = [
   ['Shared State', 'const step = signal(1)', 'Auto-subscribes reading generators'],
   ['SSR Context', 'createContext / provide / useContext', 'Request-isolated in edge workers'],
   ['Lists', 'items.map((x) => <Row key={x.id} />)', 'O(n log n) LIS minimal DOM moves'],
-  ['Web Components', "defineElement('aster-x', Comp, opts)", 'Typed attrs + Shadow DOM + HMR'],
+  ['Web Components', "defineElement('blokd-x', Comp, opts)", 'Typed attrs + Shadow DOM + HMR'],
   [
     'Streaming SSR',
     'streamResponse(<App />, { revive: true })',
@@ -410,9 +410,9 @@ export function* DocsView() {
       <div style="display:grid; gap:1.5rem">
         <section class="card">
           <span class="eyebrow">Quick Reference</span>
-          <h2>Aster Cheat Sheet</h2>
+          <h2>Blokd Cheat Sheet</h2>
           <p>
-            <a href="https://github.com/fierstdev/aster/tree/main/docs">
+            <a href="https://github.com/fierstdev/blokd/tree/main/docs">
               Read the guides and API reference
             </a>
             {' · '}
@@ -455,7 +455,7 @@ export function* DocsView() {
             </button>
           </div>
           <p class="muted">
-            Shipped at the root of the <code>@fierst/aster</code> package so AI coding tools write
+            Shipped at the root of the <code>@fierst/blokd</code> package so AI coding tools write
             idiomatic <code>function*</code> and <code>yield*</code> code instead of hallucinating
             React hooks.
           </p>
@@ -486,7 +486,7 @@ export function* App() {
           <div class="header-inner">
             <a class="brand" href="/">
               <span class="brand-mark">*</span>
-              <span>Aster</span>
+              <span>Blokd</span>
               <span class="pill">by Fierst</span>
             </a>
             <nav class="nav">

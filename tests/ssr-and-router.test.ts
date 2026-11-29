@@ -36,7 +36,7 @@ it('reports unsupported island values in sync, async and streamed SSR', async ()
   function* Panel() {
     yield 'panel';
   }
-  Panel.__asterSrc = '/panel.js#Panel';
+  Panel.__blokdSrc = '/panel.js#Panel';
   const cycle: Record<string, unknown> = {};
   cycle.self = cycle;
   for (const input of [cycle, () => 1, new Set()]) {
@@ -50,8 +50,8 @@ it('reports unsupported island values in sync, async and streamed SSR', async ()
 describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
   it('uses one winning attribute in markup order across all server renderers', async () => {
     for (const [markup, winner] of [
-      ['<input value="old" data-aster-a0="">', 'new'],
-      ['<input data-aster-a0="" value="old">', 'old'],
+      ['<input value="old" data-blokd-a0="">', 'new'],
+      ['<input data-blokd-a0="" value="old">', 'old'],
     ]) {
       const view = _slot(_tpl(markup, [{ kind: 'spread', path: [0] }]), [{ value: 'new' }]);
       for (const result of [
@@ -84,9 +84,9 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
       else Reflect.deleteProperty(globalThis, 'URLPattern');
     }
   });
-  it('advances generator once, escapes HTML, emits <aster-island>, and runs finally cleanup', () => {
+  it('advances generator once, escapes HTML, emits <blokd-island>, and runs finally cleanup', () => {
     let cleaned = false;
-    const _t1 = _tpl('<div class="card"><!--aster:0--></div>', [{ kind: 'node', path: [0, 0] }]);
+    const _t1 = _tpl('<div class="card"><!--blokd:0--></div>', [{ kind: 'node', path: [0, 0] }]);
 
     function* Card(props: { title: string }) {
       try {
@@ -95,15 +95,15 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
         cleaned = true;
       }
     }
-    (Card as any).__asterSrc = '/src/Card.tsx#Card';
+    (Card as any).__blokdSrc = '/src/Card.tsx#Card';
 
     const html = renderToString(_comp(Card, { title: '<script>xss</script>' }), { revive: true });
     expect(cleaned).toBe(true);
-    expect(html).toContain('<aster-island data-aster-src="/src/Card.tsx#Card"');
+    expect(html).toContain('<blokd-island data-blokd-src="/src/Card.tsx#Card"');
     expect(html).toContain('&lt;script&gt;xss&lt;/script&gt;');
   });
 
-  it('resolves hashed production chunk URLs from aster-manifest.json and Vite manifest.json', () => {
+  it('resolves hashed production chunk URLs from blokd-manifest.json and Vite manifest.json', () => {
     expect(
       resolveIslandSrc('/src/Counter.tsx#Counter', {
         '/src/Counter.tsx': '/assets/Counter-Ab12Cd.js',
@@ -116,21 +116,21 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
       }),
     ).toBe('/assets/Counter-Xy98Zz.js#Counter');
 
-    const _t1 = _tpl('<button><!--aster:0--></button>', [{ kind: 'node', path: [0, 0] }]);
+    const _t1 = _tpl('<button><!--blokd:0--></button>', [{ kind: 'node', path: [0, 0] }]);
     function* Counter(props: { start: number }) {
       for (;;) yield _slot(_t1, [props.start]);
     }
-    (Counter as any).__asterSrc = '/src/Counter.tsx#Counter';
+    (Counter as any).__blokdSrc = '/src/Counter.tsx#Counter';
 
     const html = renderToString(_comp(Counter, { start: 3 }), {
       revive: true,
       manifest: { '/src/Counter.tsx': '/assets/Counter-Ab12Cd.js' },
     });
-    expect(html).toContain('data-aster-src="/assets/Counter-Ab12Cd.js#Counter"');
+    expect(html).toContain('data-blokd-src="/assets/Counter-Ab12Cd.js#Counter"');
   });
 
   it('renders intrinsic {...spread} props, style objects, and aria-* booleans cleanly in SSR', () => {
-    const _t1 = _tpl('<button data-aster-a0="" data-aster-a1="">Go</button>', [
+    const _t1 = _tpl('<button data-blokd-a0="" data-blokd-a1="">Go</button>', [
       { kind: 'spread', path: [0] },
       { kind: 'attr', name: 'style', path: [0] },
     ]);
@@ -147,29 +147,29 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
     expect(html).not.toContain('onClick');
   });
 
-  it('suppresses nested <aster-island> wrappers inside an outer revived island', () => {
-    const _tInner = _tpl('<span><!--aster:0--></span>', [{ kind: 'node', path: [0, 0] }]);
-    const _tOuter = _tpl('<section><!--aster:0--></section>', [{ kind: 'node', path: [0, 0] }]);
+  it('suppresses nested <blokd-island> wrappers inside an outer revived island', () => {
+    const _tInner = _tpl('<span><!--blokd:0--></span>', [{ kind: 'node', path: [0, 0] }]);
+    const _tOuter = _tpl('<section><!--blokd:0--></section>', [{ kind: 'node', path: [0, 0] }]);
 
     function* Inner() {
       for (;;) yield _slot(_tInner, ['ok']);
     }
-    (Inner as any).__asterSrc = '/Inner.tsx#Inner';
+    (Inner as any).__blokdSrc = '/Inner.tsx#Inner';
 
     function* Outer() {
       for (;;) yield _slot(_tOuter, [_comp(Inner, {})]);
     }
-    (Outer as any).__asterSrc = '/Outer.tsx#Outer';
+    (Outer as any).__blokdSrc = '/Outer.tsx#Outer';
 
     const html = renderToString(_comp(Outer, {}), { revive: true });
-    const matches = html.match(/<aster-island /g) ?? [];
+    const matches = html.match(/<blokd-island /g) ?? [];
     expect(matches.length).toBe(1);
-    expect(html).toContain('data-aster-src="/Outer.tsx#Outer"');
-    expect(html).not.toContain('data-aster-src="/Inner.tsx#Inner"');
+    expect(html).toContain('data-blokd-src="/Outer.tsx#Outer"');
+    expect(html).not.toContain('data-blokd-src="/Inner.tsx#Inner"');
   });
 
   it('renders ErrorBoundary fallback during SSR when a child generator throws', () => {
-    const _tErr = _tpl('<p class="err"><!--aster:0--></p>', [{ kind: 'node', path: [0, 0] }]);
+    const _tErr = _tpl('<p class="err"><!--blokd:0--></p>', [{ kind: 'node', path: [0, 0] }]);
     function* Broken() {
       throw new Error('Generator crashed');
       yield null;
@@ -187,12 +187,12 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
   it('builds a full HTML5 document and Web-Standard Response', async () => {
     const _t1 = _tpl('<p>Hello</p>', []);
     const doc = renderDocument(_slot(_t1, []), {
-      title: 'Aster',
-      importmap: { aster: '/aster.js' },
+      title: 'Blokd',
+      importmap: { blokd: '/blokd.js' },
       revive: true,
     });
     expect(doc).toMatch(/^<!doctype html>/);
-    expect(doc).toContain('<title>Aster</title>');
+    expect(doc).toContain('<title>Blokd</title>');
     expect(doc).toContain('installRevival');
 
     const res = htmlResponse(_slot(_t1, []), { title: 'Edge' });
@@ -227,18 +227,18 @@ describe('Router (URLPattern + SSR)', () => {
   });
 
   it('renders matched routes during SSR with automatic island wrapping', () => {
-    const _t1 = _tpl('<h1>User <!--aster:0--></h1>', [{ kind: 'node', path: [0, 1] }]);
+    const _t1 = _tpl('<h1>User <!--blokd:0--></h1>', [{ kind: 'node', path: [0, 1] }]);
     function* UserPage(props: { params: { id: string } }) {
       for (;;) yield _slot(_t1, [props.params.id]);
     }
-    (UserPage as any).__asterSrc = '/pages/User.tsx#UserPage';
+    (UserPage as any).__blokdSrc = '/pages/User.tsx#UserPage';
 
     const html = renderToString(
       _comp(Router, { routes: [{ path: '/users/:id', component: UserPage }], url: '/users/99' }),
       { revive: true },
     );
-    expect(html).toContain('<aster-island data-aster-src="/pages/User.tsx#UserPage"');
-    expect(html).toContain('<h1>User <!--aster-s:0-->99<!--aster:0--></h1>');
+    expect(html).toContain('<blokd-island data-blokd-src="/pages/User.tsx#UserPage"');
+    expect(html).toContain('<h1>User <!--blokd-s:0-->99<!--blokd:0--></h1>');
   });
 });
 
@@ -248,11 +248,11 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
     const child = html`<span title="${'inner'}">${text}</span>`;
     const view = html`<main>${child}${'sibling'}</main>`;
     const expected =
-      '<main><!--aster-s:0--><span title="inner"><!--aster-s:1-->$$ $&amp;<!--aster:1--></span><!--aster:0--><!--aster-s:1-->sibling<!--aster:1--></main>';
+      '<main><!--blokd-s:0--><span title="inner"><!--blokd-s:1-->$$ $&amp;<!--blokd:1--></span><!--blokd:0--><!--blokd-s:1-->sibling<!--blokd:1--></main>';
     function* Panel() {
       yield view;
     }
-    Panel.__asterSrc = '/panel#Panel';
+    Panel.__blokdSrc = '/panel#Panel';
     const island = _comp(Panel, {});
     expect(renderToString(island, { revive: true })).toContain(expected);
     expect(await renderToStringAsync(island, { revive: true })).toContain(expected);
@@ -260,7 +260,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
   });
 
   it('emits valid spread attributes and encodes document options for their HTML contexts', () => {
-    const template = _tpl('<p data-aster-a0=""></p>', [{ kind: 'spread', path: [0] }]);
+    const template = _tpl('<p data-blokd-a0=""></p>', [{ kind: 'spread', path: [0] }]);
     const view = _slot(template, [{ 'bad key': 'skip', ONFOCUS: 'skip', 'data-title': 'a&b' }]);
     const doc = renderDocument(view, {
       lang: 'x"y',
@@ -291,7 +291,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
     release();
     const doc = await new Response(stream).text();
     expect(doc.startsWith('<!doctype html>')).toBe(true);
-    expect(doc.indexOf('<template')).toBeGreaterThan(doc.indexOf('<aster-b'));
+    expect(doc.indexOf('<template')).toBeGreaterThan(doc.indexOf('<blokd-b'));
     expect(doc).toContain('ready</template>');
   });
 
@@ -323,7 +323,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
     try {
       expect(renderToString(_comp(Page, { fail: false }))).toBe('ready');
       await vi.waitFor(() =>
-        expect(report).toHaveBeenCalledWith('[Aster SSR cleanup error]', cleanup),
+        expect(report).toHaveBeenCalledWith('[Blokd SSR cleanup error]', cleanup),
       );
     } finally {
       report.mockRestore();
@@ -352,7 +352,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
       await reader.cancel();
       await vi.waitFor(() =>
         expect(report).toHaveBeenCalledWith(
-          '[Aster SSR cleanup error]',
+          '[Blokd SSR cleanup error]',
           expect.objectContaining({ errors: [error] }),
         ),
       );
@@ -391,7 +391,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
   });
   it('merges static class/style with class:*, style:*, and var:* in SSR with zero duplicates', () => {
     const _t1 = _tpl(
-      '<button class="btn" style="padding:4px" data-aster-a0="" data-aster-a1="" data-aster-a2="" data-aster-a3="">Go</button>',
+      '<button class="btn" style="padding:4px" data-blokd-a0="" data-blokd-a1="" data-blokd-a2="" data-blokd-a3="">Go</button>',
       [
         { kind: 'attr', name: 'class:primary', path: [0] },
         { kind: 'attr', name: 'class:hidden', path: [0] },
@@ -405,23 +405,23 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
     );
   });
 
-  it('emits <!--aster-s:i-->...<!--aster:i--> range anchors inside revived islands only', () => {
-    const _t1 = _tpl('<button>Clicks: <!--aster:0--></button>', [{ kind: 'node', path: [0, 1] }]);
+  it('emits <!--blokd-s:i-->...<!--blokd:i--> range anchors inside revived islands only', () => {
+    const _t1 = _tpl('<button>Clicks: <!--blokd:0--></button>', [{ kind: 'node', path: [0, 1] }]);
     function* Counter(props: { start: number }) {
       for (;;) yield _slot(_t1, [props.start]);
     }
-    (Counter as any).__asterSrc = '/src/Counter.tsx#Counter';
+    (Counter as any).__blokdSrc = '/src/Counter.tsx#Counter';
 
     const staticHtml = renderToString(_comp(Counter, { start: 10 }), { revive: false });
     expect(staticHtml).toBe('<button>Clicks: 10</button>');
 
     const reviveHtml = renderToString(_comp(Counter, { start: 10 }), { revive: true });
-    expect(reviveHtml).toContain('<button>Clicks: <!--aster-s:0-->10<!--aster:0--></button>');
+    expect(reviveHtml).toContain('<button>Clicks: <!--blokd-s:0-->10<!--blokd:0--></button>');
   });
 
   it('isolates tree-scoped Context across concurrent overlapping renderToStringAsync() requests', async () => {
     const UserCtx = createContext('anon');
-    const _tP = _tpl('<p><!--aster:0--></p>', [{ kind: 'node', path: [0, 0] }]);
+    const _tP = _tpl('<p><!--blokd:0--></p>', [{ kind: 'node', path: [0, 0] }]);
 
     async function* AsyncProfile(props: { delay: number }) {
       const before = useContext(UserCtx);
@@ -447,11 +447,11 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
   });
 
   it('streams initial shell immediately and flushes out-of-order swap chunks via renderToStream()', async () => {
-    const _tDiv = _tpl('<div><!--aster:0--><!--aster:1--></div>', [
+    const _tDiv = _tpl('<div><!--blokd:0--><!--blokd:1--></div>', [
       { kind: 'node', path: [0, 0] },
       { kind: 'node', path: [0, 1] },
     ]);
-    const _tSpan = _tpl('<span><!--aster:0--></span>', [{ kind: 'node', path: [0, 0] }]);
+    const _tSpan = _tpl('<span><!--blokd:0--></span>', [{ kind: 'node', path: [0, 0] }]);
 
     async function* SlowPanel() {
       yield _slot(_tSpan, ['loading-slow']);
@@ -482,8 +482,8 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
     }
 
     // Chunk 0: initial shell with BOTH loading fallbacks
-    expect(chunks[0]).toContain('<aster-b id="aster-b-1"><span>loading-slow</span></aster-b>');
-    expect(chunks[0]).toContain('<aster-b id="aster-b-2"><span>loading-fast</span></aster-b>');
+    expect(chunks[0]).toContain('<blokd-b id="blokd-b-1"><span>loading-slow</span></blokd-b>');
+    expect(chunks[0]).toContain('<blokd-b id="blokd-b-2"><span>loading-fast</span></blokd-b>');
 
     const full = chunks.join('');
     // Fast panel flushes BEFORE slow panel (out-of-order streaming!)
@@ -496,7 +496,7 @@ describe('SSR Attribute Merging, Range Anchors, Scoped Context, & Streaming', ()
 
   it('supports <Provider> component in synchronous SSR', () => {
     const ThemeCtx = createContext('light');
-    const _t1 = _tpl('<b><!--aster:0--></b>', [{ kind: 'node', path: [0, 0] }]);
+    const _t1 = _tpl('<b><!--blokd:0--></b>', [{ kind: 'node', path: [0, 0] }]);
     function ReadTheme() {
       return _slot(_t1, [useContext(ThemeCtx)]);
     }

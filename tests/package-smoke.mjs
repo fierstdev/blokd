@@ -11,7 +11,7 @@ import { checkEditor } from './workflow-smoke.mjs';
 import { checkForms } from './form-smoke.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'aster-release-'));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'blokd-release-'));
 const app = path.join(temp, 'consumer');
 const npm = process.env.npm_execpath;
 assert(npm, 'Run this test with npm run test:package');
@@ -83,10 +83,10 @@ try {
     bootstrap,
     path.join(temp, packed.filename),
   );
-  run(bootstrap, 'node_modules/@fierst/aster/bin/create.mjs', app);
+  run(bootstrap, 'node_modules/@fierst/blokd/bin/create.mjs', app);
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).dependencies[
-      '@fierst/aster'
+      '@fierst/blokd'
     ],
     '^' + packed.version,
   );
@@ -111,7 +111,7 @@ try {
   fs.appendFileSync(
     path.join(app, 'src/profile-editor.tsx'),
     `
-import {render} from '@fierst/aster';
+import {render} from '@fierst/blokd';
 export function mountProfileDemo(container: Element) { return render(<ProfileDemo />, container); }
 `,
   );
@@ -142,7 +142,7 @@ export async function editorDocuments(manifest: RevivalManifest) {
     '--jsx',
     'react-jsx',
     '--jsxImportSource',
-    '@fierst/aster',
+    '@fierst/blokd',
     'src/types.tsx',
   );
   fs.appendFileSync(
@@ -152,7 +152,7 @@ export async function editorDocuments(manifest: RevivalManifest) {
   run(app, vp, 'build');
   run(app, vp, 'build', '--ssr', 'src/server.tsx', '--outDir', 'dist-server');
   const dist = path.join(app, 'dist');
-  const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'aster-manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'blokd-manifest.json'), 'utf8'));
   const {
     page: renderPage,
     formDocuments,
@@ -162,7 +162,7 @@ export async function editorDocuments(manifest: RevivalManifest) {
   const nonce = 'Zm9ybS10ZXN0';
   const editors = await editorDocuments(manifest);
   const forms = await formDocuments(manifest, nonce);
-  assert.match(html, /data-aster-src="\/assets\/[^"]+#Panel"/);
+  assert.match(html, /data-blokd-src="\/assets\/[^"]+#Panel"/);
   const astroPkg = JSON.parse(fs.readFileSync(bin('astro', 'package.json'), 'utf8'));
   run(
     app,
@@ -181,7 +181,7 @@ export async function editorDocuments(manifest: RevivalManifest) {
         console.error(e);
       });
       await page.addInitScript(() =>
-        document.addEventListener('aster:revival-error', (e) => console.error(String(e.detail))),
+        document.addEventListener('blokd:revival-error', (e) => console.error(String(e.detail))),
       );
       page.on('console', (msg) => {
         if (msg.type() === 'error') console.error(msg.text());

@@ -1,8 +1,8 @@
-// Aster Universal SSR — Sync, Async, & Out-of-Order Streaming SSR
+// Blokd Universal SSR — Sync, Async, & Out-of-Order Streaming SSR
 // Features:
 //   - Single-pass generator rendering with guaranteed `finally` cleanup
 //   - Full attribute merging for `class:*`, `style:*`, `var:*`, `style` objects, & `{...spread}`
-//   - Range anchor preservation (`<!--aster-s:N-->...<!--aster:N-->`) inside revived islands for exact `claim()`
+//   - Range anchor preservation (`<!--blokd-s:N-->...<!--blokd:N-->`) inside revived islands for exact `claim()`
 //   - Per-request tree-scoped Context isolation (zero cross-request leakage in edge isolates)
 //   - `renderToStringAsync()` & `renderToStream()` (`ReadableStream`) for `async function*` components
 
@@ -124,12 +124,12 @@ function hydrateTemplateAttrs(
   bindings: readonly { kind: 'attr' | 'spread' | 'node'; name?: string }[],
   values: readonly any[],
 ): string {
-  if (!htmlStr.includes('data-aster-a')) return htmlStr;
+  if (!htmlStr.includes('data-blokd-a')) return htmlStr;
 
   return htmlStr.replace(
     /<([a-zA-Z][\w:-]*)((?:\s+(?:[^>"']|"[^"]*"|'[^']*')*?)?)\s*(\/?)>/g,
     (fullMatch, tag: string, rawAttrs: string, selfClose: string) => {
-      if (!rawAttrs || !rawAttrs.includes('data-aster-a')) return fullMatch;
+      if (!rawAttrs || !rawAttrs.includes('data-blokd-a')) return fullMatch;
 
       const classes = new Set<string>();
       const styles = new Map<string, string>();
@@ -140,7 +140,7 @@ function hydrateTemplateAttrs(
         /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g,
       )) {
         const name = attr[1];
-        const marker = /^data-aster-a(\d+)$/.exec(name);
+        const marker = /^data-blokd-a(\d+)$/.exec(name);
         if (!marker) {
           const value = attr[2] ?? attr[3] ?? attr[4] ?? '';
           if (name === 'class') {
@@ -189,12 +189,12 @@ function serializeProps(
   opts: SSROptions,
 ): string {
   const route = context[routeContext.id];
-  let attrs = route ? ` data-aster-route="${escapeHtml(JSON.stringify(route))}"` : '';
+  let attrs = route ? ` data-blokd-route="${escapeHtml(JSON.stringify(route))}"` : '';
   if (props && Object.keys(props).length) {
     const values = encodeIslandValue(props, (src) =>
       resolveIslandSrc(src, opts.manifest, opts.base),
     );
-    attrs += ` data-aster-values="${escapeHtml(JSON.stringify(values))}"`;
+    attrs += ` data-blokd-values="${escapeHtml(JSON.stringify(values))}"`;
   }
   return attrs;
 }
@@ -219,7 +219,7 @@ function needsClientOwner(view: View): boolean {
       );
     });
   if (COMP in view) {
-    if (!view.src && !(view[COMP] as any).__asterOwnerSrc) return true;
+    if (!view.src && !(view[COMP] as any).__blokdOwnerSrc) return true;
     try {
       encodeIslandValue(view.p, (src) => src);
     } catch (error) {
@@ -231,7 +231,7 @@ function needsClientOwner(view: View): boolean {
 }
 
 /**
- * Supports both Aster's `aster-manifest.json` (`{ "/src/Counter.tsx": "/assets/Counter-HASH.js" }`)
+ * Supports both Blokd's `blokd-manifest.json` (`{ "/src/Counter.tsx": "/assets/Counter-HASH.js" }`)
  * and standard Vite/Rolldown `.vite/manifest.json` (`{ "src/Counter.tsx": { file: "assets/Counter-HASH.js" } }`).
  */
 export type RevivalManifest = Record<string, string | { file: string }>;
@@ -257,13 +257,13 @@ export function resolveIslandSrc(src: string, manifest?: RevivalManifest, base =
 }
 
 export interface SSROptions {
-  /** Automatically emit `<aster-island>` wrappers & range anchors for exported generator components */
+  /** Automatically emit `<blokd-island>` wrappers & range anchors for exported generator components */
   revive?: boolean;
-  /** Optional production manifest (`aster-manifest.json` or Vite `.vite/manifest.json`) */
+  /** Optional production manifest (`blokd-manifest.json` or Vite `.vite/manifest.json`) */
   manifest?: RevivalManifest;
   /** Public base URL prefix when resolving relative manifest entries (default: '/') */
   base?: string;
-  /** @internal suppresses nested `<aster-island>` wrappers inside an already-marked island */
+  /** @internal suppresses nested `<blokd-island>` wrappers inside an already-marked island */
   _inIsland?: boolean;
   /** @internal per-request tree-scoped Context prototype chain */
   _ctxMap?: Record<symbol, any> | null;
@@ -299,7 +299,7 @@ function makeSsrCtx(props: any, parentSignal?: AbortSignal) {
                 () => {},
                 (error) => {
                   if (waitForCleanup) errors.push(error);
-                  else console.error('[Aster SSR cleanup error]', error);
+                  else console.error('[Blokd SSR cleanup error]', error);
                 },
               ),
             );
@@ -312,7 +312,7 @@ function makeSsrCtx(props: any, parentSignal?: AbortSignal) {
       const finish = () => {
         if (!errors.length) return;
         const failure = new AggregateError(errors, 'SSR component cleanup failed', { cause });
-        if (parentSignal?.aborted) console.error('[Aster SSR cleanup error]', failure);
+        if (parentSignal?.aborted) console.error('[Blokd SSR cleanup error]', failure);
         else throw failure;
       };
       if (waitForCleanup && pending.length) return Promise.all(pending).then(finish);
@@ -332,10 +332,10 @@ function makeSsrCtx(props: any, parentSignal?: AbortSignal) {
 }
 
 function wrapSlotNode(idx: number, rendered: string, opts: SSROptions): string {
-  // Inside a revived island, bracket dynamic node slots with `<!--aster-s:i-->...<!--aster:i-->`
+  // Inside a revived island, bracket dynamic node slots with `<!--blokd-s:i-->...<!--blokd:i-->`
   // so `claim()` preserves exact structural paths and adopts Text/Slot/Comp nodes in-place.
   if (opts.revive && opts._inIsland) {
-    return `<!--aster-s:${idx}-->${rendered}<!--aster:${idx}-->`;
+    return `<!--blokd-s:${idx}-->${rendered}<!--blokd:${idx}-->`;
   }
   return rendered;
 }
@@ -348,7 +348,7 @@ function templateParts<T extends string | Promise<string>>(
   const markup = hydrateTemplateAttrs(tpl.html, tpl.bindings, view.v);
   const parts: (string | T)[] = [];
   let offset = 0;
-  for (const match of markup.matchAll(/<!--aster:(\d+)-->/g)) {
+  for (const match of markup.matchAll(/<!--blokd:(\d+)-->/g)) {
     const index = Number(match[1]);
     if (tpl.bindings[index]?.kind !== 'node') continue;
     parts.push(markup.slice(offset, match.index), renderNode(index));
@@ -386,7 +386,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
         // Sync SSR cannot await async generators; clean up immediately
         ctx.abort();
         void Promise.resolve(res.return?.(undefined)).catch((error) =>
-          console.error('[Aster component cleanup error]', error),
+          console.error('[Blokd component cleanup error]', error),
         );
         innerHtml = '';
       } else if (isSyncComponentResult(res)) {
@@ -398,7 +398,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
-        const ownerSrc = (view[COMP] as any).__asterOwnerSrc;
+        const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
         if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
@@ -421,7 +421,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<aster-island data-aster-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</aster-island>`;
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }
@@ -511,7 +511,7 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
-        const ownerSrc = (view[COMP] as any).__asterOwnerSrc;
+        const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
         if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
@@ -534,7 +534,7 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<aster-island data-aster-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</aster-island>`;
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }
@@ -576,7 +576,7 @@ function scriptNonce(nonce?: string) {
 }
 
 function buildDocOpen(opts: DocumentOptions): string {
-  const title = escapeHtml(opts.title ?? 'Aster');
+  const title = escapeHtml(opts.title ?? 'Blokd');
   const lang = escapeHtml(opts.lang ?? 'en');
   const importmapTag = opts.importmap
     ? `<script type="importmap"${scriptNonce(opts.nonce)}>${inlineJson({ imports: opts.importmap })}</script>`
@@ -587,12 +587,12 @@ function buildDocOpen(opts: DocumentOptions): string {
 function buildReviveScript(opts: DocumentOptions): string {
   if (!(opts.revive ?? true)) return '';
   const loader =
-    opts.revivalUrl ?? resolveIslandSrc('@fierst/aster/revive', opts.manifest, opts.base);
-  const runtime = opts.runtimeUrl ?? resolveIslandSrc('@fierst/aster', opts.manifest, opts.base);
+    opts.revivalUrl ?? resolveIslandSrc('@fierst/blokd/revive', opts.manifest, opts.base);
+  const runtime = opts.runtimeUrl ?? resolveIslandSrc('@fierst/blokd', opts.manifest, opts.base);
   return `<script type="module"${scriptNonce(opts.nonce)}>import{installRevival}from${inlineJson(loader)};installRevival(${inlineJson(runtime)});</script>`;
 }
 
-/** Render an Aster view into a complete HTML5 document with automatic Lazy Revival. */
+/** Render an Blokd view into a complete HTML5 document with automatic Lazy Revival. */
 export function renderDocument(view: View, opts: DocumentOptions = {}): string {
   const revive = opts.revive ?? true;
   const body = renderToString(view, { revive, manifest: opts.manifest, base: opts.base });
@@ -617,8 +617,8 @@ interface StreamTracker {
 
 function buildSwapChunk(id: number, finalHtml: string, nonce?: string): string {
   return (
-    `<template id="aster-t-${id}">${finalHtml}</template>` +
-    `<script${scriptNonce(nonce)}>(function(){var b=document.getElementById("aster-b-${id}"),t=document.getElementById("aster-t-${id}");` +
+    `<template id="blokd-t-${id}">${finalHtml}</template>` +
+    `<script${scriptNonce(nonce)}>(function(){var b=document.getElementById("blokd-b-${id}"),t=document.getElementById("blokd-t-${id}");` +
     `if(b&&t){b.replaceWith(t.content);t.remove();}var s=document.currentScript;if(s)s.remove();})()</script>`
   );
 }
@@ -663,7 +663,7 @@ async function renderStreamNode(
         } else {
           const id = tracker.nextId();
           const fallbackHtml = await renderStreamNode(first.value ?? null, childOpts, tracker);
-          innerHtml = `<aster-b id="aster-b-${id}">${fallbackHtml}</aster-b>`;
+          innerHtml = `<blokd-b id="blokd-b-${id}">${fallbackHtml}</blokd-b>`;
 
           // Pump the remaining async yields out-of-order and stream swap script on completion
           deferredCleanup = true;
@@ -709,7 +709,7 @@ async function renderStreamNode(
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
-        const ownerSrc = (view[COMP] as any).__asterOwnerSrc;
+        const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
         if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
@@ -740,7 +740,7 @@ async function renderStreamNode(
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<aster-island data-aster-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</aster-island>`;
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }

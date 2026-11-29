@@ -7,7 +7,7 @@ import { renderToString } from '../src/ssr.ts';
 const compileJSX = (source: string, options?: CompileOptions) =>
   compileModule(source, options).code;
 
-describe('Aster JSX-to-Slot Compiler', () => {
+describe('Blokd JSX-to-Slot Compiler', () => {
   it('hoists static HTML into _tpl() and lowers dynamic slots into _slot()', () => {
     const out = compileJSX(
       `
@@ -21,12 +21,12 @@ describe('Aster JSX-to-Slot Compiler', () => {
       { moduleUrl: '/components/Counter.tsx' },
     );
 
-    expect(out).toContain("import { _tpl, _slot } from '@fierst/aster';");
+    expect(out).toContain("import { _tpl, _slot } from '@fierst/blokd';");
     expect(out).toContain(
-      'const _t1 = _tpl("<button class=\\"primary\\" data-aster-a0=\\"\\">Count: <!--aster:1--></button>"',
+      'const _t1 = _tpl("<button class=\\"primary\\" data-blokd-a0=\\"\\">Count: <!--blokd:1--></button>"',
     );
     expect(out).toContain('_slot(_t1, [() => count++, count])');
-    expect(out).toContain('Counter.__asterSrc = "/components/Counter.tsx#Counter";');
+    expect(out).toContain('Counter.__blokdSrc = "/components/Counter.tsx#Counter";');
   });
 
   it('automatically lowers bind:value, bind:checked, and bind:open lvalues into [get, set] tuples', () => {
@@ -101,10 +101,10 @@ describe('Aster JSX-to-Slot Compiler', () => {
     expect(res.map.mappings.length).toBeGreaterThan(0);
     expect(res.exportedGenerators).toEqual(['Counter']);
     expect(res.exportedStateless).toEqual(['Badge']);
-    expect(res.code).toContain('Counter.__asterSrc = "/src/Counter.tsx#Counter";');
-    expect(res.code).toContain('Badge.__asterHmrId = "/src/Counter.tsx#Badge";');
-    expect(res.code).toContain('__asterHmrAccept("/src/Counter.tsx"');
-    expect(res.code).not.toContain('Badge.__asterSrc');
+    expect(res.code).toContain('Counter.__blokdSrc = "/src/Counter.tsx#Counter";');
+    expect(res.code).toContain('Badge.__blokdHmrId = "/src/Counter.tsx#Badge";');
+    expect(res.code).toContain('__blokdHmrAccept("/src/Counter.tsx"');
+    expect(res.code).not.toContain('Badge.__blokdSrc');
   });
 
   it('stamps exported default and async generator components automatically', () => {
@@ -117,7 +117,7 @@ describe('Aster JSX-to-Slot Compiler', () => {
       { moduleUrl: '/UserCard.tsx' },
     );
 
-    expect(out).toContain('UserCard.__asterSrc = "/UserCard.tsx#default";');
+    expect(out).toContain('UserCard.__blokdSrc = "/UserCard.tsx#default";');
   });
 
   it('only stamps declarations in JavaScript code', () => {
@@ -164,10 +164,10 @@ describe('Compiler Expression Exports & JSX Runtime Fallback', () => {
 
     expect(res.exportedGenerators).toEqual(['Widget', 'AsyncWidget']);
     expect(res.exportedStateless).toEqual(['Pill']);
-    expect(res.code).toContain('Widget.__asterSrc = "/src/Widgets.tsx#Widget";');
-    expect(res.code).toContain('AsyncWidget.__asterSrc = "/src/Widgets.tsx#AsyncWidget";');
-    expect(res.code).toContain('Pill.__asterHmrId = "/src/Widgets.tsx#Pill";');
-    expect(res.code).not.toContain('Pill.__asterSrc');
+    expect(res.code).toContain('Widget.__blokdSrc = "/src/Widgets.tsx#Widget";');
+    expect(res.code).toContain('AsyncWidget.__blokdSrc = "/src/Widgets.tsx#AsyncWidget";');
+    expect(res.code).toContain('Pill.__blokdHmrId = "/src/Widgets.tsx#Pill";');
+    expect(res.code).not.toContain('Pill.__blokdSrc');
   });
 
   it('supports runtime jsx() fallback for intrinsic elements when executed without Vite plugin', () => {

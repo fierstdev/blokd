@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a reproducible bug in Aster
+description: Report a reproducible bug in Blokd
 labels: ['bug']
 body:
   - type: textarea
@@ -22,13 +22,13 @@ body:
     attributes:
       label: Area
       options:
-        - Core Runtime (`@fierst/aster`)
-        - JSX Compiler / Vite+ Plugin (`@fierst/aster/vite`)
-        - Router (`@fierst/aster/router`)
-        - SSR / Streaming / Lazy Revival (`@fierst/aster/ssr`, `@fierst/aster/revive`)
-        - Astro Integration (`@fierst/aster/astro`)
+        - Core Runtime (`@fierst/blokd`)
+        - JSX Compiler / Vite+ Plugin (`@fierst/blokd/vite`)
+        - Router (`@fierst/blokd/router`)
+        - SSR / Streaming / Lazy Revival (`@fierst/blokd/ssr`, `@fierst/blokd/revive`)
+        - Astro Integration (`@fierst/blokd/astro`)
         - Web Components (`defineElement`)
-        - Scaffolder (`create-aster`)
+        - Scaffolder (`create-blokd`)
         - Documentation
     validations:
       required: true
@@ -36,5 +36,5 @@ body:
     id: versions
     attributes:
       label: Environment
-      description: Aster version, `vp --version`, OS, and browser (if applicable).
-      placeholder: '@fierst/aster 1.0.0-alpha.1, vp 1.x, macOS, Chrome 145'
+      description: Blokd version, `vp --version`, OS, and browser (if applicable).
+      placeholder: '@fierst/blokd 1.0.0-alpha.1, vp 1.x, macOS, Chrome 145'

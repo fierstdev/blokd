@@ -1,4 +1,4 @@
-// Aster Astro Server Renderer (`@fierst/aster/astro/server`)
+// Blokd Astro Server Renderer (`@fierst/blokd/astro/server`)
 // Implements Astro's NamedSSRLoadedRendererValue interface with zero runtime dependency on `astro`.
 
 import { COMP, SLOT, _comp } from '../runtime.ts';
@@ -36,14 +36,14 @@ export interface AstroServerRenderer {
   ): Promise<AstroServerRenderResult>;
 }
 
-function isAsterView(val: unknown): boolean {
+function isBlokdView(val: unknown): boolean {
   if (val == null || typeof val !== 'object') return false;
-  if (Array.isArray(val)) return val.some((item) => isAsterView(item));
+  if (Array.isArray(val)) return val.some((item) => isBlokdView(item));
   return SLOT in val || COMP in val;
 }
 
 /**
- * Determine whether `Component` belongs to Aster.
+ * Determine whether `Component` belongs to Blokd.
  * Designed to coexist cleanly in multi-framework Astro projects (React, Vue, Svelte, Solid, Preact).
  */
 export async function check(
@@ -58,8 +58,8 @@ export async function check(
   // Never hijack React class/memo/forwardRef components
   if (fn.prototype?.isReactComponent || fn.$$typeof) return false;
 
-  // Fast path 1: Stamped by `@fierst/aster/vite`
-  if (typeof fn.__asterSrc === 'string' || typeof fn.__asterHmrId === 'string') return true;
+  // Fast path 1: Stamped by `@fierst/blokd/vite`
+  if (typeof fn.__blokdSrc === 'string' || typeof fn.__blokdHmrId === 'string') return true;
 
   // Fast path 2: Native JavaScript Generator / AsyncGenerator components
   const ctorName = fn.constructor?.name;
@@ -100,7 +100,7 @@ export async function check(
         out.return?.();
         return true;
       }
-      return isAsterView(out);
+      return isBlokdView(out);
     }
     return false;
   } catch {
@@ -111,10 +111,10 @@ export async function check(
 }
 
 /**
- * Server-render an Aster component inside Astro (supports `function`, `function*`, and `async function*`).
+ * Server-render an Blokd component inside Astro (supports `function`, `function*`, and `async function*`).
  * When `metadata?.hydrate` is present (`client:load`, `client:idle`, `client:visible`, `client:media`),
- * emits range anchors (`<!--aster-s:N-->...<!--aster:N-->`) without a duplicate `<aster-island>` wrapper so
- * `@fierst/aster/astro/client` can claim Astro's `<astro-island>` DOM in-place with zero flicker.
+ * emits range anchors (`<!--blokd-s:N-->...<!--blokd:N-->`) without a duplicate `<blokd-island>` wrapper so
+ * `@fierst/blokd/astro/client` can claim Astro's `<astro-island>` DOM in-place with zero flicker.
  */
 export async function renderToStaticMarkup(
   Component: any,
@@ -133,12 +133,12 @@ export async function renderToStaticMarkup(
 
   return {
     html,
-    attrs: willHydrate ? { 'data-aster-astro': '1' } : undefined,
+    attrs: willHydrate ? { 'data-blokd-astro': '1' } : undefined,
   };
 }
 
 const serverRenderer: AstroServerRenderer = {
-  name: 'aster',
+  name: 'blokd',
   supportsAstroStaticSlot: true,
   check,
   renderToStaticMarkup,

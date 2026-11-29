@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **Aster** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to **Blokd** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
@@ -14,7 +14,7 @@ All notable changes to **Aster** are documented in this file. The format follows
 
 ## [1.2.1] - 2026-11-27
 
-- New projects include a first-edit walkthrough, an interactive counter, links to lessons and guides, and a project README. The optional AsterUI command adds code-owned components, and the starter loads installed theme tokens with the initial stylesheet.
+- New projects include a first-edit walkthrough, an interactive counter, links to lessons and guides, and a project README. The optional Blokd UI command adds code-owned components, and the starter loads installed theme tokens with the initial stylesheet.
 
 ## [1.2.0] - 2026-11-27
 
@@ -53,11 +53,11 @@ When upgrading, check two-way bindings and native JSX handler names against the 
 
 ## [1.0.0-alpha.1] - 2026-11-24
 
-Initial public alpha release of **Aster** — a browser-native, zero-VDOM web framework built on Vite+ (`vp`).
+Initial public alpha release of **Blokd** — a browser-native, zero-VDOM web framework built on Vite+ (`vp`).
 
 ### Added
 
-- **Generator Component Runtime (`@fierst/aster`):**
+- **Generator Component Runtime (`@fierst/blokd`):**
   - Stateful `function*` components with plain `let` local state, fresh `const` derivations, `for (props of ctx)` prop loop, and deterministic `try / finally` teardown.
   - Native `yield*` sub-generator UI flows with typed return values and automatic teardown propagation.
   - `async function*` components with automatic `ctx.signal` (`AbortSignal`) cancellation, prop-change restarts, and stale-run (`asyncRunId`) immunity.
@@ -68,21 +68,21 @@ Initial public alpha release of **Aster** — a browser-native, zero-VDOM web fr
   - Native styling helpers `scope` (CSS `@scope`) and `css` (`CSSStyleSheet`), plus runtime `html` tagged templates for zero-build mode.
   - Prefix/suffix + $O(n \log n)$ Longest Increasing Subsequence (LIS) keyed `.map()` reconciliation.
   - Context-aware `<template>` parsing for bare table tags (`<tr>`, `<td>`, `<option>`) and SVG child elements (`<circle>`, `<path>`, etc.).
-- **JSX-to-Slot Compiler & Vite+ Plugin (`@fierst/aster/vite`):**
+- **JSX-to-Slot Compiler & Vite+ Plugin (`@fierst/blokd/vite`):**
   - Delegates 100% of TypeScript 7.x stripping to Rust Oxc (`oxc: { jsx: 'preserve' }`).
   - Hoists static HTML into `_tpl()` and emits flat `_slot()` / `_comp()` calls with `{...spread}`, `{/* comments */}`, `bind:*` two-way bindings, style objects, `aria-*` booleans, and V3 VLQ source maps.
-  - Automatic `__asterSrc` stamping on exported generators (zero manual `island()` or `$` syntax).
-  - Dev-mode in-place HMR (`__asterHmrAccept`) and production `aster-manifest.json` hashed chunk emission.
-- **Universal SSR & Automatic Lazy Revival (`@fierst/aster/ssr`, `@fierst/aster/revive`):**
+  - Automatic `__blokdSrc` stamping on exported generators (zero manual `island()` or `$` syntax).
+  - Dev-mode in-place HMR (`__blokdHmrAccept`) and production `blokd-manifest.json` hashed chunk emission.
+- **Universal SSR & Automatic Lazy Revival (`@fierst/blokd/ssr`, `@fierst/blokd/revive`):**
   - `renderToString()`, `renderToStringAsync()`, `renderDocument()`, `htmlResponse()`, and out-of-order streaming `renderToStream()` / `streamResponse()`.
   - Full SSR attribute merging for `class:*`, `style:*`, `var:*`, `style` objects, and `{...spread}`.
-  - Range-anchored in-place `claim()` preserving existing DOM nodes and pre-revival `<input>` values, plus ~520 B `installRevival()` loader with `pointerenter`/`focusin` preloading and `data-aster-eager` opt-in.
-- **Browser-Native Router (`@fierst/aster/router`):**
+  - Range-anchored in-place `claim()` preserving existing DOM nodes and pre-revival `<input>` values, plus ~520 B `installRevival()` loader with `pointerenter`/`focusin` preloading and `data-blokd-eager` opt-in.
+- **Browser-Native Router (`@fierst/blokd/router`):**
   - Built on native Navigation API (`window.navigation`), `URLPattern`, and `document.startViewTransition()` with graceful History API fallback—standard `<a href>` tags work with zero `<Link>` wrapper.
-- **First-Class Astro Integration (`@fierst/aster/astro`):**
-  - Zero-dependency Astro server & client renderers supporting `client:load`, `client:idle`, `client:visible`, `client:media`, `client:only="aster"`, default & named `<astro-slot>`s, `astro:unmount` View Transition cleanup, and multi-framework `include`/`exclude` filters.
+- **First-Class Astro Integration (`@fierst/blokd/astro`):**
+  - Zero-dependency Astro server & client renderers supporting `client:load`, `client:idle`, `client:visible`, `client:media`, `client:only="blokd"`, default & named `<astro-slot>`s, `astro:unmount` View Transition cleanup, and multi-framework `include`/`exclude` filters.
 - **Scaffolder, Interactive Studio, & AI Reference:**
-  - Zero-dependency project scaffolder (`vp dlx @fierst/aster my-app` / `create-aster`).
-  - Multi-page `aster.fierst.dev` playground with 6-chapter Svelte-style interactive `/learn` studio.
+  - Zero-dependency project scaffolder (`vp dlx @fierst/blokd my-app` / `create-blokd`).
+  - Multi-page `blokd.dev` playground with 6-chapter Svelte-style interactive `/learn` studio.
   - Root `llms.txt` reference for AI coding assistants.
   - Dual Vitest suite (Node unit tests + real-Chromium Playwright Browser Mode tests).

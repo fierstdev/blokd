@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-24
-- **Deciders:** Aster Core
+- **Deciders:** Blokd Core
 
 ## Context
 
@@ -10,10 +10,10 @@ Frameworks routinely re-invent capabilities modern browsers already ship nativel
 
 ## Decision
 
-Aster delegates to native Web Platform primitives wherever the browser already solves the problem:
+Blokd delegates to native Web Platform primitives wherever the browser already solves the problem:
 
 1. **Unified Web Components (`defineElement`):**
-   One `function*` component works identically inside an Aster TSX tree (`<Counter start={10} />`) and as a standard HTML Custom Element (`<aster-counter start="10"></aster-counter>`). `defineElement()` handles attribute type coercion (`string`, `number`, `boolean`, `json`), JS property getters/setters, Shadow DOM attachment, and `try / finally` cleanup on disconnect.
+   One `function*` component works identically inside an Blokd TSX tree (`<Counter start={10} />`) and as a standard HTML Custom Element (`<blokd-counter start="10"></blokd-counter>`). `defineElement()` handles attribute type coercion (`string`, `number`, `boolean`, `json`), JS property getters/setters, Shadow DOM attachment, and `try / finally` cleanup on disconnect.
 2. **Browser-Native Routing (`src/router.ts`):**
    Built on the **Navigation API** (`window.navigation`), **`URLPattern`**, and **`document.startViewTransition()`** (with graceful History API fallback). Standard `<a href="/...">` tags work with zero `<Link>` wrapper components.
 3. **Native Styling (`scope` & `css`):**

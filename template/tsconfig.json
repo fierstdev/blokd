@@ -11,7 +11,7 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@fierst/aster"
+    "jsxImportSource": "@fierst/blokd"
   },
   "include": ["src", "vite.config.ts"]
 }

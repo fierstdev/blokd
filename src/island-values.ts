@@ -22,8 +22,8 @@ export function encodeIslandValue(input: unknown, resolve: (src: string) => stri
   const ancestors = new Set<object>();
   function encode(value: any, path: string): Value {
     if (value === undefined) return ['undefined'];
-    if (typeof value === 'function' && typeof value.__asterOwnerSrc === 'string') {
-      return ['callback', resolve(value.__asterOwnerSrc)];
+    if (typeof value === 'function' && typeof value.__blokdOwnerSrc === 'string') {
+      return ['callback', resolve(value.__blokdOwnerSrc)];
     }
     if (
       value === null ||
@@ -44,7 +44,7 @@ export function encodeIslandValue(input: unknown, resolve: (src: string) => stri
       if (value instanceof Date && Number.isFinite(value.getTime()))
         return ['date', value.toISOString()];
       if (COMP in value) {
-        const src = value.src ?? value[COMP].__asterOwnerSrc;
+        const src = value.src ?? value[COMP].__blokdOwnerSrc;
         if (!src)
           throw new IslandValueError(
             `Cannot revive ${path}: component has no client module export.`,
@@ -115,7 +115,7 @@ export async function decodeIslandValue(value: Value): Promise<any> {
       return _comp(fn, props, key);
     }
     default:
-      throw new TypeError('Unknown Aster island value');
+      throw new TypeError('Unknown Blokd island value');
   }
 }
 

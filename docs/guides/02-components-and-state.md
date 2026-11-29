@@ -1,6 +1,6 @@
 # 02. Components, Local State, and Signals
 
-Aster has a two-sentence state rule:
+Blokd has a two-sentence state rule:
 
 > **Use plain `let` inside `function*` for local component state. Use `signal()` only when sharing state across components.**
 
@@ -23,7 +23,7 @@ export function Badge({ text, tone = 'neutral' }: { text: string; tone?: string 
 Add `*` to turn any function into a stateful component. Everything **before** `for (props of ctx)` runs once; everything **inside** runs on each update:
 
 ```tsx
-import { type Ctx } from '@fierst/aster';
+import { type Ctx } from '@fierst/blokd';
 
 export function* Counter(
   props: { start?: number; label?: string },
@@ -66,7 +66,7 @@ export function* Counter(
 
 ## 3. Two-Way Form Bindings (`bind:*`)
 
-`@fierst/aster/vite` (`src/compiler.ts`) lowers `bind:value={draft}`, `bind:checked={task.done}`, and `bind:open={isOpen}` into getter/setter tuples automatically:
+`@fierst/blokd/vite` (`src/compiler.ts`) lowers `bind:value={draft}`, `bind:checked={task.done}`, and `bind:open={isOpen}` into getter/setter tuples automatically:
 
 ```tsx
 export function* SearchBox() {
@@ -88,7 +88,7 @@ export function* SearchBox() {
 
 Use a mutable local, a writable property, a signal held in a `const` or import, or an explicit `[get, set]` pair. For example, `const query = signal('')` works with `bind:value={query}`. Calling `query()` there supplies only its current value. Both compilers flag a known scalar at its JSX source location. A factory returning a binding is checked during server rendering or when the control mounts.
 
-DOM handlers and custom binding setters can throw or return a rejecting promise. Aster forwards that failure to the nearest error boundary around the component that rendered the listener, or logs the event or binding name when there is no boundary. Return or await asynchronous callbacks to keep their errors in the event chain.
+DOM handlers and custom binding setters can throw or return a rejecting promise. Blokd forwards that failure to the nearest error boundary around the component that rendered the listener, or logs the event or binding name when there is no boundary. Return or await asynchronous callbacks to keep their errors in the event chain.
 
 Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}` for a native keyboard event. TypeScript infers both the event and the element. For application-defined events, augment the DOM interface `GlobalEventHandlersEventMap` with the event name and its `CustomEvent<Detail>` type to infer `event.detail` in JSX.
 
@@ -97,7 +97,7 @@ Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}`
 When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` automatically subscribes that generator:
 
 ```tsx
-import { signal } from '@fierst/aster';
+import { signal } from '@fierst/blokd';
 
 export const step = signal(1);
 
@@ -155,7 +155,7 @@ export function ActionButton({ label, ...rest }: { label: string; [key: string]:
 Use module-level `signal()` for client-wide state, and **tree-scoped Context** when passing data down a subtree or rendering concurrently on the server (so SSR requests never leak state across users):
 
 ```tsx
-import { createContext, provide, useContext, Provider } from '@fierst/aster';
+import { createContext, provide, useContext, Provider } from '@fierst/blokd';
 
 export const UserCtx = createContext<{ name: string } | null>(null);
 
@@ -176,7 +176,7 @@ export function App({ user }: { user: { name: string } }) {
 
 ### Automatic `async function*` Prop Restarts
 
-Aster compares each prop with `Object.is`. Changing `id` in `<UserProfile id={selectedId} />` aborts the previous execution and starts a new one. Pass `ctx.signal` to the pending operation so it can settle and let the old generator reach its `finally` block.
+Blokd compares each prop with `Object.is`. Changing `id` in `<UserProfile id={selectedId} />` aborts the previous execution and starts a new one. Pass `ctx.signal` to the pending operation so it can settle and let the old generator reach its `finally` block.
 
 Function props participate in this comparison. If a parent passes `load={loadProfile}`, replacing the loader restarts the child. Declare callbacks before the parent generator's render loop when they should keep the same identity across updates. An inline arrow inside the loop creates a fresh function on every render.
 

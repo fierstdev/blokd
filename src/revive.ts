@@ -1,8 +1,8 @@
-// Aster Event-Delegated Lazy Revival Loader
-// Zero framework JS runs on page load unless an island opts in with `data-aster-eager`.
+// Blokd Event-Delegated Lazy Revival Loader
+// Zero framework JS runs on page load unless an island opts in with `data-blokd-eager`.
 // Wakes up only the interacted island, claims existing SSR DOM in-place, preserves input, and replays the event.
 
-export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
+export function installRevival(runtimeUrl = '@fierst/blokd'): () => void {
   const listeners = new AbortController();
   const revived = new Map<Element, { dispose(): void } | undefined>();
   const removed = new MutationObserver((records) => {
@@ -21,9 +21,9 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
   const preloaded = new Set<string>();
 
   const preload = (el: Element | null) => {
-    const island = el?.closest?.('[data-aster-src]');
+    const island = el?.closest?.('[data-blokd-src]');
     if (!island || revived.has(island)) return;
-    const src = island.getAttribute('data-aster-src')!.split('#')[0];
+    const src = island.getAttribute('data-blokd-src')!.split('#')[0];
     if (preloaded.has(src)) return;
     preloaded.add(src);
     const link = document.createElement('link');
@@ -33,11 +33,11 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
   };
 
   const claimIsland = async (island: Element) => {
-    const spec = island.getAttribute('data-aster-src')!;
+    const spec = island.getAttribute('data-blokd-src')!;
     const [url, exportName = 'default'] = spec.split(/#(.*)/s);
-    const rawProps = island.getAttribute('data-aster-props');
+    const rawProps = island.getAttribute('data-blokd-props');
     let props = rawProps ? JSON.parse(rawProps) : {};
-    for (const key of JSON.parse(island.getAttribute('data-aster-query-props') ?? '[]')) {
+    for (const key of JSON.parse(island.getAttribute('data-blokd-query-props') ?? '[]')) {
       props[key] = new URLSearchParams(props[key]);
     }
 
@@ -45,7 +45,7 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
       import(/* @vite-ignore */ runtimeUrl),
       import(/* @vite-ignore */ url),
     ]);
-    const values = island.getAttribute('data-aster-values');
+    const values = island.getAttribute('data-blokd-values');
     if (values) props = await rt._decodeIslandValue(JSON.parse(values));
     if (listeners.signal.aborted || !island.isConnected) return false;
     const Component = mod[exportName];
@@ -63,7 +63,7 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
       .finally(() => loading.delete(island))
       .catch((error: unknown) => {
         island.dispatchEvent(
-          new CustomEvent('aster:revival-error', { bubbles: true, detail: error }),
+          new CustomEvent('blokd:revival-error', { bubbles: true, detail: error }),
         );
         return false;
       });
@@ -75,7 +75,7 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
     const node = e.target;
     const target =
       node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
-    const island = target?.closest?.('[data-aster-src]');
+    const island = target?.closest?.('[data-blokd-src]');
     if (!island || revived.has(island)) return;
     const canceled = e.defaultPrevented;
     const button = target?.closest('button,input');
@@ -131,9 +131,9 @@ export function installRevival(runtimeUrl = '@fierst/aster'): () => void {
     document.addEventListener(ev, wake, { capture: true, signal: listeners.signal });
   }
 
-  // Eagerly boot islands explicitly annotated with `data-aster-eager` (e.g. live WebSocket tickers)
+  // Eagerly boot islands explicitly annotated with `data-blokd-eager` (e.g. live WebSocket tickers)
   const bootEager = () => {
-    for (const el of document.querySelectorAll('[data-aster-src][data-aster-eager]')) {
+    for (const el of document.querySelectorAll('[data-blokd-src][data-blokd-eager]')) {
       if (!revived.has(el)) void reviveIsland(el);
     }
   };

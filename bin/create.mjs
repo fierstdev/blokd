@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Aster Project Scaffolder — Zero external dependencies.
+// Blokd Project Scaffolder — Zero external dependencies.
 // Usage:
-//   vp dlx @fierst/aster my-app
-//   npx @fierst/aster my-app
+//   vp dlx @fierst/blokd my-app
+//   npx @fierst/blokd my-app
 //   node bin/create.mjs my-app
 
 import fs from 'node:fs';
@@ -13,13 +13,13 @@ const BIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(BIN_DIR, '../template');
 
 export function scaffoldProject(targetName, cwd = process.cwd(), options = {}) {
-  const cleanName = (targetName || 'my-aster-app').trim();
+  const cleanName = (targetName || 'my-blokd-app').trim();
   const targetDir = path.resolve(cwd, cleanName);
   const pkgName =
     path
       .basename(targetDir)
       .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '-') || 'my-aster-app';
+      .replace(/[^a-z0-9._-]/g, '-') || 'my-blokd-app';
 
   if (fs.existsSync(targetDir) && fs.readdirSync(targetDir).length > 0 && !options.force) {
     throw new Error(
@@ -62,18 +62,19 @@ const isMain = (() => {
   }
 })();
 
-if (isMain) {
-  const args = process.argv.slice(2);
+export function runCli(args = process.argv.slice(2)) {
   const force = args.includes('--force');
-  const name = args.find((a) => !a.startsWith('-')) || 'my-aster-app';
+  const name = args.find((a) => !a.startsWith('-')) || 'my-blokd-app';
 
   try {
     const res = scaffoldProject(name, process.cwd(), { force });
-    console.log(`\nCreated Aster app "${res.pkgName}" in ${res.targetDir}\n`);
+    console.log(`\nCreated Blokd app "${res.pkgName}" in ${res.targetDir}\n`);
     for (const f of res.created) console.log(`  + ${f}`);
     console.log(`\nNext steps:\n  cd ${name}\n  vp install\n  vp dev\n`);
   } catch (err) {
-    console.error(`[create-aster] ${err.message}`);
+    console.error(`[create-blokd] ${err.message}`);
     process.exit(1);
   }
 }
+
+if (isMain) runCli();

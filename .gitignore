@@ -3,7 +3,7 @@ dist/
 dist-site/
 .vite/
 .vitest/attachments/
-.aster/
+.blokd/
 *.tgz
 *.log
 .DS_Store

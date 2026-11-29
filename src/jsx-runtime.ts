@@ -1,4 +1,4 @@
-// Aster JSX Runtime & TypeScript 7.x Type Definitions
+// Blokd JSX Runtime & TypeScript 7.x Type Definitions
 import {
   _comp,
   _slot,
@@ -37,7 +37,7 @@ const fallbackTplCache = new Map<string, CompiledTemplate>();
 
 /**
  * Runtime JSX helper.
- * When compiled via `@fierst/aster/vite`, intrinsic tags are lowered at build time into hoisted `_tpl()` / `_slot()`.
+ * When compiled via `@fierst/blokd/vite`, intrinsic tags are lowered at build time into hoisted `_tpl()` / `_slot()`.
  * If executed directly without the Vite plugin (e.g. via `vpx`), this provides a lightweight cached fallback.
  */
 export function jsx(type: string | ComponentFn, props: any, key?: unknown): any {
@@ -68,7 +68,7 @@ export function jsx(type: string | ComponentFn, props: any, key?: unknown): any 
     let open = `<${type}`;
     for (let i = 0; i < attrNames.length; i++) {
       bindings.push({ kind: 'attr', name: attrNames[i], path: [0] });
-      open += ` data-aster-a${i}=""`;
+      open += ` data-blokd-a${i}=""`;
     }
     let htmlStr: string;
     if (VOID_TAGS.has(type)) {
@@ -76,7 +76,7 @@ export function jsx(type: string | ComponentFn, props: any, key?: unknown): any 
     } else if (hasChildren) {
       const childIdx = bindings.length;
       bindings.push({ kind: 'node', path: [0, 0] });
-      htmlStr = `${open}><!--aster:${childIdx}--></${type}>`;
+      htmlStr = `${open}><!--blokd:${childIdx}--></${type}>`;
     } else {
       htmlStr = `${open}></${type}>`;
     }
@@ -139,7 +139,7 @@ export namespace JSX {
     for?: string;
     ref?: (el: E) => void;
     children?: View;
-    // Aster native directives
+    // Blokd native directives
     'bind:value'?: Binding<string> | Binding<number>;
     'bind:checked'?: Binding<boolean>;
     'bind:open'?: Binding<boolean>;

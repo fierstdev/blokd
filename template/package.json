@@ -9,10 +9,10 @@
     "preview": "vp preview",
     "test": "vp test",
     "check": "vp check",
-    "ui": "vp dlx @fierst/ui@1"
+    "ui": "vp dlx @fierst/blokd-ui@1"
   },
   "dependencies": {
-    "@fierst/aster": "^1.2.3"
+    "@fierst/blokd": "^1.2.3"
   },
   "devDependencies": {
     "vite-plus": "^1.0.0"

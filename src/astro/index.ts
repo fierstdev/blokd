@@ -1,22 +1,22 @@
-// Aster Astro Integration (`@fierst/aster/astro`)
-// Registers Aster's server & client renderers and wires `@fierst/aster/vite` into Astro's Vite pipeline.
+// Blokd Astro Integration (`@fierst/blokd/astro`)
+// Registers Blokd's server & client renderers and wires `@fierst/blokd/vite` into Astro's Vite pipeline.
 //
 // Usage in `astro.config.mjs`:
 //   import { defineConfig } from 'astro/config';
-//   import aster from '@fierst/aster/astro';
+//   import blokd from '@fierst/blokd/astro';
 //
 //   export default defineConfig({
-//     integrations: [aster()],
+//     integrations: [blokd()],
 //   });
 
-import asterVite, { type AsterPluginOptions, type FilterPattern } from '../vite.ts';
+import blokdVite, { type BlokdPluginOptions, type FilterPattern } from '../vite.ts';
 
-export interface AsterAstroOptions {
-  /** File extensions or glob/RegExp patterns to compile with Aster (default: ['.tsx', '.jsx']) */
+export interface BlokdAstroOptions {
+  /** File extensions or glob/RegExp patterns to compile with Blokd (default: ['.tsx', '.jsx']) */
   include?: readonly FilterPattern[];
   /** Optional path patterns to exclude (e.g. when coexisting with @astrojs/react) */
   exclude?: readonly FilterPattern[];
-  /** Override Aster runtime import specifier (default: '@fierst/aster') */
+  /** Override Blokd runtime import specifier (default: '@fierst/blokd') */
   runtimeImport?: string;
 }
 
@@ -38,32 +38,32 @@ export interface AstroIntegration {
   };
 }
 
-export function asterAstro(options: AsterAstroOptions = {}): AstroIntegration {
-  const viteOpts: AsterPluginOptions = {
+export function blokdAstro(options: BlokdAstroOptions = {}): AstroIntegration {
+  const viteOpts: BlokdPluginOptions = {
     include: options.include,
     exclude: options.exclude,
     runtimeImport: options.runtimeImport,
   };
 
   return {
-    name: 'aster',
+    name: 'blokd',
     hooks: {
       'astro:config:setup'({ addRenderer, updateConfig }) {
         addRenderer({
-          name: 'aster',
-          clientEntrypoint: '@fierst/aster/astro/client',
-          serverEntrypoint: '@fierst/aster/astro/server',
+          name: 'blokd',
+          clientEntrypoint: '@fierst/blokd/astro/client',
+          serverEntrypoint: '@fierst/blokd/astro/server',
         });
 
         updateConfig({
           vite: {
-            plugins: [asterVite(viteOpts)],
+            plugins: [blokdVite(viteOpts)],
             optimizeDeps: {
               exclude: [
-                '@fierst/aster',
-                '@fierst/aster/astro',
-                '@fierst/aster/astro/client',
-                '@fierst/aster/astro/server',
+                '@fierst/blokd',
+                '@fierst/blokd/astro',
+                '@fierst/blokd/astro/client',
+                '@fierst/blokd/astro/server',
               ],
             },
           },
@@ -73,4 +73,4 @@ export function asterAstro(options: AsterAstroOptions = {}): AstroIntegration {
   };
 }
 
-export default asterAstro;
+export default blokdAstro;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { html } from '@fierst/aster';
-import { renderToString, streamResponse } from '@fierst/aster/ssr';
+import { html } from '@fierst/blokd';
+import { renderToString, streamResponse } from '@fierst/blokd/ssr';
 
 const view = html`<p>${'hello'}</p>`;
 assert.equal(renderToString(view), '<p>hello</p>');

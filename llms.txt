@@ -1,14 +1,14 @@
-# Aster 1.2.3
+# Blokd 1.2.3
 
-When writing Aster components, NEVER use React hooks. Keep local state in a generator, receive fresh props with for (props of ctx), and delegate interactive steps with yield*. DOM event handlers schedule a refresh. External subscriptions can call ctx.refresh() and use ctx.onCleanup() to unsubscribe.
+When writing Blokd components, NEVER use React hooks. Keep local state in a generator, receive fresh props with for (props of ctx), and delegate interactive steps with yield*. DOM event handlers schedule a refresh. External subscriptions can call ctx.refresh() and use ctx.onCleanup() to unsubscribe.
 
-Aster is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Aster Vite plugin or tagged HTML in JavaScript.
+Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.
 
-This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/aster/blob/v1.2.3/docs/README.md).
+This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.2.3/docs/README.md).
 
-# 01. Getting Started with Aster (Vite+)
+# 01. Getting Started with Blokd (Vite+)
 
-Aster pairs a browser-native generator runtime with Vite+ for development, testing, type checking and production builds. Use Node 20.19 or later for the package. The repository uses the version listed in `.node-version`.
+Blokd pairs a browser-native generator runtime with Vite+ for development, testing, type checking and production builds. Use Node 20.19 or later for the package. The repository uses the version listed in `.node-version`.
 
 ---
 
@@ -29,23 +29,23 @@ irm https://vite.plus/ps1 | iex
 ## 2. Scaffold a New App in 30 Seconds
 
 ```bash
-vp dlx @fierst/aster my-app
+vp dlx @fierst/blokd my-app
 cd my-app
 vp install
 vp dev
 ```
 
-_(From inside the Aster repo itself, you can also run `node bin/create.mjs my-app`.)_
+_(From inside the Blokd repo itself, you can also run `node bin/create.mjs my-app`.)_
 
-The CLI names are `aster` and `create-aster`. The default target is `my-aster-app`. Use an empty directory. The optional `--force` flag overwrites matching starter files in an existing directory. Scaffolding copies files and leaves dependency installation to you.
+The CLI names are `blokd` and `create-blokd`. The default target is `my-blokd-app`. Use an empty directory. The optional `--force` flag overwrites matching starter files in an existing directory. Scaffolding copies files and leaves dependency installation to you.
 
-Open the URL printed by `vp dev`. Edit `src/main.tsx`, then click the button from `src/counter.tsx` to see local state persist. To add an optional AsterUI button, run `npm run ui -- add button`, install the dependencies printed by the CLI and import `Button` from `./ui/button`. Run `vp build` to create the static client site in `dist/` and `vp preview` to try it locally. Configure your static host to serve `index.html` for client routes.
+Open the URL printed by `vp dev`. Edit `src/main.tsx`, then click the button from `src/counter.tsx` to see local state persist. To add an optional Blokd UI button, run `npm run ui -- add button`, install the dependencies printed by the CLI and import `Button` from `./ui/button`. Run `vp build` to create the static client site in `dist/` and `vp preview` to try it locally. Configure your static host to serve `index.html` for client routes.
 
 ---
 
 ## 3. Run the Framework Playground & Tests
 
-From the `aster` repository root:
+From the `blokd` repository root:
 
 ```bash
 vp install      # Install repository dependencies
@@ -58,23 +58,23 @@ vp pack         # Builds publishable ESM + .d.ts bundles into dist/
 
 ---
 
-## 4. Use Aster in Any Vite+ App
+## 4. Use Blokd in Any Vite+ App
 
-Install `@fierst/aster` in the app (for example, `npm install @fierst/aster`). Add `aster()` from `@fierst/aster/vite` to your `vite.config.ts`:
+Install `@fierst/blokd` in the app (for example, `npm install @fierst/blokd`). Add `blokd()` from `@fierst/blokd/vite` to your `vite.config.ts`:
 
 ```ts
 import { defineConfig } from 'vite-plus';
-import aster from '@fierst/aster/vite';
+import blokd from '@fierst/blokd/vite';
 
 export default defineConfig({
-  plugins: [aster()],
+  plugins: [blokd()],
 });
 ```
 
-Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/aster"` in `tsconfig.json`, and write standard `.tsx` components:
+Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components:
 
 ```tsx
-import { render } from '@fierst/aster';
+import { render } from '@fierst/blokd';
 
 export function* Counter() {
   let count = 0;
@@ -86,7 +86,7 @@ export function* Counter() {
 render(<Counter />, document.getElementById('app')!);
 ```
 
-The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Aster lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
+The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Blokd lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
 
 ---
 
@@ -95,8 +95,8 @@ The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. A
 Use a TSX server entry in a Fetch-based host. Build and serve the client assets first, then import that build's manifest in your server bundle.
 
 ```tsx
-import manifest from '../dist/aster-manifest.json' with { type: 'json' };
-import { htmlResponse } from '@fierst/aster/ssr';
+import manifest from '../dist/blokd-manifest.json' with { type: 'json' };
+import { htmlResponse } from '@fierst/blokd/ssr';
 import { App } from './app.tsx';
 
 export default {
@@ -111,11 +111,11 @@ export default {
 };
 ```
 
-For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/aster-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.
+For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/blokd-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.
 
 # 02. Components, Local State, and Signals
 
-Aster has a two-sentence state rule:
+Blokd has a two-sentence state rule:
 
 > **Use plain `let` inside `function*` for local component state. Use `signal()` only when sharing state across components.**
 
@@ -138,7 +138,7 @@ export function Badge({ text, tone = 'neutral' }: { text: string; tone?: string 
 Add `*` to turn any function into a stateful component. Everything **before** `for (props of ctx)` runs once; everything **inside** runs on each update:
 
 ```tsx
-import { type Ctx } from '@fierst/aster';
+import { type Ctx } from '@fierst/blokd';
 
 export function* Counter(
   props: { start?: number; label?: string },
@@ -181,7 +181,7 @@ export function* Counter(
 
 ## 3. Two-Way Form Bindings (`bind:*`)
 
-`@fierst/aster/vite` (`src/compiler.ts`) lowers `bind:value={draft}`, `bind:checked={task.done}`, and `bind:open={isOpen}` into getter/setter tuples automatically:
+`@fierst/blokd/vite` (`src/compiler.ts`) lowers `bind:value={draft}`, `bind:checked={task.done}`, and `bind:open={isOpen}` into getter/setter tuples automatically:
 
 ```tsx
 export function* SearchBox() {
@@ -203,7 +203,7 @@ export function* SearchBox() {
 
 Use a mutable local, a writable property, a signal held in a `const` or import, or an explicit `[get, set]` pair. For example, `const query = signal('')` works with `bind:value={query}`. Calling `query()` there supplies only its current value. Both compilers flag a known scalar at its JSX source location. A factory returning a binding is checked during server rendering or when the control mounts.
 
-DOM handlers and custom binding setters can throw or return a rejecting promise. Aster forwards that failure to the nearest error boundary around the component that rendered the listener, or logs the event or binding name when there is no boundary. Return or await asynchronous callbacks to keep their errors in the event chain.
+DOM handlers and custom binding setters can throw or return a rejecting promise. Blokd forwards that failure to the nearest error boundary around the component that rendered the listener, or logs the event or binding name when there is no boundary. Return or await asynchronous callbacks to keep their errors in the event chain.
 
 Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}` for a native keyboard event. TypeScript infers both the event and the element. For application-defined events, augment the DOM interface `GlobalEventHandlersEventMap` with the event name and its `CustomEvent<Detail>` type to infer `event.detail` in JSX.
 
@@ -212,7 +212,7 @@ Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}`
 When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` automatically subscribes that generator:
 
 ```tsx
-import { signal } from '@fierst/aster';
+import { signal } from '@fierst/blokd';
 
 export const step = signal(1);
 
@@ -270,7 +270,7 @@ export function ActionButton({ label, ...rest }: { label: string; [key: string]:
 Use module-level `signal()` for client-wide state, and **tree-scoped Context** when passing data down a subtree or rendering concurrently on the server (so SSR requests never leak state across users):
 
 ```tsx
-import { createContext, provide, useContext, Provider } from '@fierst/aster';
+import { createContext, provide, useContext, Provider } from '@fierst/blokd';
 
 export const UserCtx = createContext<{ name: string } | null>(null);
 
@@ -291,7 +291,7 @@ export function App({ user }: { user: { name: string } }) {
 
 ### Automatic `async function*` Prop Restarts
 
-Aster compares each prop with `Object.is`. Changing `id` in `<UserProfile id={selectedId} />` aborts the previous execution and starts a new one. Pass `ctx.signal` to the pending operation so it can settle and let the old generator reach its `finally` block.
+Blokd compares each prop with `Object.is`. Changing `id` in `<UserProfile id={selectedId} />` aborts the previous execution and starts a new one. Pass `ctx.signal` to the pending operation so it can settle and let the old generator reach its `finally` block.
 
 Function props participate in this comparison. If a parent passes `load={loadProfile}`, replacing the loader restarts the child. Declare callbacks before the parent generator's render loop when they should keep the same identity across updates. An inline arrow inside the loop creates a fresh function on every render.
 
@@ -301,7 +301,7 @@ In lesson 7 on `/learn`, change a request while it is waiting, then leave a dele
 
 In traditional frameworks, interactive sub-flows—confirmation dialogs, multi-step onboarding wizards, inline editors, or step-up authentication—force you to scatter boolean flags (`isConfirmOpen`, `pendingId`, `stepIndex`) and callback props across your component.
 
-Because Aster components are native JavaScript generators, **`yield*` lets a sub-generator temporarily take over rendering and return a strongly typed value directly to its caller**—with 0 bytes of extra framework code.
+Because Blokd components are native JavaScript generators, **`yield*` lets a sub-generator temporarily take over rendering and return a strongly typed value directly to its caller**—with 0 bytes of extra framework code.
 
 ---
 
@@ -374,7 +374,7 @@ export function* CheckoutFlow() {
 
 ### Automatic Teardown Propagation
 
-If `CheckoutFlow` unmounts while the user is halfway through `PaymentStep`, Aster calls `gen.return()` on the outer generator. JavaScript automatically propagates that termination into `PaymentStep`'s `finally` block so timers, listeners, or locks are cleaned up cleanly.
+If `CheckoutFlow` unmounts while the user is halfway through `PaymentStep`, Blokd calls `gen.return()` on the outer generator. JavaScript automatically propagates that termination into `PaymentStep`'s `finally` block so timers, listeners, or locks are cleaned up cleanly.
 
 ## Choosing who advances a workflow
 
@@ -384,7 +384,7 @@ An async generator advances again as soon as its previous yield resolves. Use it
 
 Exceptions thrown inside a delegated step propagate to the caller's `try/catch`. Unmount calls `.return()` on the outer generator and runs active nested `finally` blocks from the inside out. Use `ctx.signal` for work that supports cancellation and `ctx.refresh()` to request a render after other asynchronous work finishes.
 
-The [profile editor](https://github.com/fierstdev/aster/blob/main/playground/profile-editor.tsx) in the playground showcase demonstrates editing, confirmation with a native dialog, Escape, focus restoration, and retry after a failed save. Its confirmation returns a boolean inferred by TypeScript.
+The [profile editor](https://github.com/fierstdev/blokd/blob/main/playground/profile-editor.tsx) in the playground showcase demonstrates editing, confirmation with a native dialog, Escape, focus restoration, and retry after a failed save. Its confirmation returns a boolean inferred by TypeScript.
 
 ### Moving focus after a yield
 
@@ -430,14 +430,14 @@ Registration alone does not schedule a render. A callback registered inside anot
 
 # 04. Unified Web Components & Native Styling
 
-Aster eliminates the split between "framework component" and "Web Component." You write **one** `function*` component and register it with `defineElement()` whenever you want to expose it as a standard HTML Custom Element.
+Blokd eliminates the split between "framework component" and "Web Component." You write **one** `function*` component and register it with `defineElement()` whenever you want to expose it as a standard HTML Custom Element.
 
 ---
 
 ## 1. Write Once, Mount Anywhere
 
 ```tsx
-import { defineElement, css, type Ctx } from '@fierst/aster';
+import { defineElement, css, type Ctx } from '@fierst/blokd';
 
 export function* Counter(
   props: { start?: number; label?: string },
@@ -453,7 +453,7 @@ export function* Counter(
   }
 }
 
-defineElement('aster-counter', Counter, {
+defineElement('blokd-counter', Counter, {
   props: { start: 'number', label: 'string' },
   shadow: true,
   styles: css`
@@ -474,7 +474,7 @@ defineElement('aster-counter', Counter, {
 - **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`.
 - **JS Property Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML both push fresh props into `for (props of ctx)`.
 - **Automatic Cleanup:** `disconnectedCallback()` calls `gen.return()` and aborts `ctx.signal`, executing your component's `try / finally` block cleanly.
-- **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<aster-counter>` simultaneously.
+- **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
 ---
 
@@ -482,7 +482,7 @@ defineElement('aster-counter', Counter, {
 
 - **Light DOM (`scope`):** Ideal for app-level UI where global typography and CSS custom properties (`--surface`, `--text`) should cascade naturally while preventing component classes from leaking out.
   ```tsx
-  import { scope } from '@fierst/aster';
+  import { scope } from '@fierst/blokd';
 
   const cardClass = scope`
     :scope { padding: 1.25rem; border-radius: 14px; border: 1px solid var(--border); }
@@ -509,7 +509,7 @@ defineElement('aster-counter', Counter, {
 Just write standard HTML `<a href="/...">` tags:
 
 ```tsx
-import { Router, useParams, type RouteDef } from '@fierst/aster/router';
+import { Router, useParams, type RouteDef } from '@fierst/blokd/router';
 
 function Home() {
   return <h1>Home</h1>;
@@ -548,34 +548,34 @@ Literal paths, named segments such as `/users/:id`, and wildcards work with the 
 
 ## 2. Automatic Event-Delegated Lazy Revival
 
-You never wrap components in `island()`, `$`, or `client:visible`. When `@fierst/aster/vite` (`src/compiler.ts`) compiles a `.tsx` module:
+You never wrap components in `island()`, `$`, or `client:visible`. When `@fierst/blokd/vite` (`src/compiler.ts`) compiles a `.tsx` module:
 
-- Every **exported stateful generator** (`export function* Counter`) is automatically stamped with `Counter.__asterSrc = '/path/File.js#Counter'`.
+- Every **exported stateful generator** (`export function* Counter`) is automatically stamped with `Counter.__blokdSrc = '/path/File.js#Counter'`.
 - An exported stateless component can also own an island when the client needs to recreate an event handler or a child composition. Static HTML needs no activation.
-- During SSR (`renderToString(view, { revive: true })` or `htmlResponse()`), Aster automatically wraps the outermost stamped generator in `<aster-island data-aster-src="..." data-aster-props="...">`.
+- During SSR (`renderToString(view, { revive: true })` or `htmlResponse()`), Blokd automatically wraps the outermost stamped generator in `<blokd-island data-blokd-src="..." data-blokd-props="...">`.
 
-On page load, the delegated listener from `@fierst/aster/revive` runs:
+On page load, the delegated listener from `@fierst/blokd/revive` runs:
 
 1. Hovering (`pointerenter`) or focusing (`focusin`) inside an island preloads its ES module via `<link rel="modulepreload">`.
-2. A first `keydown`, `click`, `input`, `change`, or `submit` wakes the island. Aster claims the existing DOM and preserves typed input. A deferred native form submission runs browser validation and gives the component's submit handler the original submit button and the opportunity to cancel.
-3. To wake a component before interaction, place `data-aster-eager` on the emitted element that carries `data-aster-src`.
+2. A first `keydown`, `click`, `input`, `change`, or `submit` wakes the island. Blokd claims the existing DOM and preserves typed input. A deferred native form submission runs browser validation and gives the component's submit handler the original submit button and the opportunity to cancel.
+3. To wake a component before interaction, place `data-blokd-eager` on the emitted element that carries `data-blokd-src`.
 
 ---
 
-### Production Manifest Resolution (`aster-manifest.json`)
+### Production Manifest Resolution (`blokd-manifest.json`)
 
-During `vp build`, `@fierst/aster/vite` preserves exported generator chunks and emits `aster-manifest.json` mapping source module paths to real content-hashed Rolldown chunks (e.g. `"/src/Counter.tsx": "/assets/Counter-Dk8x2a.js"`). Pass that manifest (or standard Vite `.vite/manifest.json`) to `renderToString()` or `renderDocument()`:
+During `vp build`, `@fierst/blokd/vite` preserves exported generator chunks and emits `blokd-manifest.json` mapping source module paths to real content-hashed Rolldown chunks (e.g. `"/src/Counter.tsx": "/assets/Counter-Dk8x2a.js"`). Pass that manifest (or standard Vite `.vite/manifest.json`) to `renderToString()` or `renderDocument()`:
 
 ```tsx
-import manifest from './dist/aster-manifest.json' with { type: 'json' };
-import { htmlResponse } from '@fierst/aster/ssr';
+import manifest from './dist/blokd-manifest.json' with { type: 'json' };
+import { htmlResponse } from '@fierst/blokd/ssr';
 
 return htmlResponse(<App />, { revive: true, manifest });
 ```
 
-Serve the client build at its configured base URL. The Aster manifest includes the loader and runtime chunks as well as component entries. Include each interactive component module in the client build. Keep island modules free of application startup side effects since the browser imports them on demand.
+Serve the client build at its configured base URL. The Blokd manifest includes the loader and runtime chunks as well as component entries. Include each interactive component module in the client build. Keep island modules free of application startup side effects since the browser imports them on demand.
 
-For a hand-built client or a standard Vite manifest without those entries, pass browser module URLs in `revivalUrl` and `runtimeUrl`, or provide an import map for `@fierst/aster/revive` and `@fierst/aster`. A failed activation dispatches a bubbling `aster:revival-error` event with the error in `detail`; the next interaction attempts activation again. When installing the loader manually, call the function returned by `installRevival()` to remove its delegated listeners.
+For a hand-built client or a standard Vite manifest without those entries, pass browser module URLs in `revivalUrl` and `runtimeUrl`, or provide an import map for `@fierst/blokd/revive` and `@fierst/blokd`. A failed activation dispatches a bubbling `blokd:revival-error` event with the error in `detail`; the next interaction attempts activation again. When installing the loader manually, call the function returned by `installRevival()` to remove its delegated listeners.
 
 SSR route hooks read the nearest router's URL and parameters. Async components on Node can read context across an `await`. On runtimes without `AsyncLocalStorage`, capture context before the first `await` or use the route props. Components can register resource cleanup using `ctx.onCleanup()` on both server and client. Stream consumers can cancel the reader to signal pending generators through `ctx.signal`.
 
@@ -589,7 +589,7 @@ Only pass public data across an island boundary. A closure created exclusively i
 
 ### In-Place HMR During `vp dev`
 
-During development, `@fierst/aster/vite` injects self-accepting `import.meta.hot` handlers (`__asterHmrAccept`) into component modules so editing a `function*`, `function`, or `defineElement()` Web Component hot-swaps mounted instances in-place without reloading the page or resetting sibling state.
+During development, `@fierst/blokd/vite` injects self-accepting `import.meta.hot` handlers (`__blokdHmrAccept`) into component modules so editing a `function*`, `function`, or `defineElement()` Web Component hot-swaps mounted instances in-place without reloading the page or resetting sibling state.
 
 ---
 
@@ -598,17 +598,17 @@ During development, `@fierst/aster/vite` injects self-accepting `import.meta.hot
 When your tree contains `async function*` components:
 
 - Use **`renderToStringAsync(view, opts)`** to await every async generator to completion and return a single resolved HTML string.
-- Use **`renderToStream(view, opts)`** / **`streamResponse(view, opts)`** for instant TTFB: Aster streams the initial HTML shell with each `async function*`'s first yielded loading skeleton immediately, then flushes self-cleaning `<template>` + `<script>` swap chunks out-of-order as each async component resolves:
+- Use **`renderToStream(view, opts)`** / **`streamResponse(view, opts)`** for instant TTFB: Blokd streams the initial HTML shell with each `async function*`'s first yielded loading skeleton immediately, then flushes self-cleaning `<template>` + `<script>` swap chunks out-of-order as each async component resolves:
 
 ```tsx
-import manifest from './dist/aster-manifest.json' with { type: 'json' };
-import { streamResponse } from '@fierst/aster/ssr';
+import manifest from './dist/blokd-manifest.json' with { type: 'json' };
+import { streamResponse } from '@fierst/blokd/ssr';
 
 export default {
   fetch(req: Request) {
     const url = new URL(req.url);
     return streamResponse(<App url={url.pathname + url.search} />, {
-      title: 'Streaming Aster',
+      title: 'Streaming Blokd',
       revive: true,
       manifest,
     });
@@ -616,7 +616,7 @@ export default {
 };
 ```
 
-For a nonce-based Content Security Policy, pass the response's nonce as `nonce` in the document options and include the matching nonce in the response's `script-src` header. Aster applies it to its import map, module bootstrap, and deferred streaming swap scripts. The application supplies the policy header and generates a fresh nonce for each response.
+For a nonce-based Content Security Policy, pass the response's nonce as `nonce` in the document options and include the matching nonce in the response's `script-src` header. Blokd applies it to its import map, module bootstrap, and deferred streaming swap scripts. The application supplies the policy header and generates a fresh nonce for each response.
 
 ---
 
@@ -625,7 +625,7 @@ For a nonce-based Content Security Policy, pass the response's nonce as `nonce` 
 In JavaScript, an uncaught error permanently closes a generator (`done: true`). Wrap subtrees in `<ErrorBoundary>` so calling `reset()` mounts a brand-new generator instance cleanly:
 
 ```tsx
-import { ErrorBoundary } from '@fierst/aster';
+import { ErrorBoundary } from '@fierst/blokd';
 
 export function SafePanel({ children }: { children?: any }) {
   return (
@@ -643,26 +643,26 @@ export function SafePanel({ children }: { children?: any }) {
 }
 ```
 
-# Using Aster in an Astro project
+# Using Blokd in an Astro project
 
-Install `@fierst/aster` in the Astro app and register its integration in `astro.config.mjs`. The integration installs the Aster Vite transform and registers the server and browser renderers.
+Install `@fierst/blokd` in the Astro app and register its integration in `astro.config.mjs`. The integration installs the Blokd Vite transform and registers the server and browser renderers.
 
 ```js
 import { defineConfig } from 'astro/config';
-import aster from '@fierst/aster/astro';
+import blokd from '@fierst/blokd/astro';
 
 export default defineConfig({
-  integrations: [aster({ include: ['**/*.aster.tsx'] })],
+  integrations: [blokd({ include: ['**/*.blokd.tsx'] })],
 });
 ```
 
-Here the suffix identifies files that Aster owns in a mixed-framework project. Configure other JSX integrations to exclude those files. With the default configuration, Aster processes all JSX and TSX. The integration accepts include, exclude and runtimeImport. Set jsxImportSource to @fierst/aster for Aster TSX types, or use a file-level JSX import source pragma in a mixed project.
+Here the suffix identifies files that Blokd owns in a mixed-framework project. Configure other JSX integrations to exclude those files. With the default configuration, Blokd processes all JSX and TSX. The integration accepts include, exclude and runtimeImport. Set jsxImportSource to @fierst/blokd for Blokd TSX types, or use a file-level JSX import source pragma in a mixed project.
 
-Create `src/components/Panel.aster.tsx`.
+Create `src/components/Panel.blokd.tsx`.
 
 ```tsx
-/** @jsxImportSource @fierst/aster */
-import type { Ctx, View } from '@fierst/aster';
+/** @jsxImportSource @fierst/blokd */
+import type { Ctx, View } from '@fierst/blokd';
 
 type Props = { caption?: View; children?: View };
 
@@ -684,7 +684,7 @@ Render it in `src/pages/index.astro`.
 
 ```astro
 ---
-import { Panel } from '../components/Panel.aster';
+import { Panel } from '../components/Panel.blokd';
 ---
 <Panel client:visible>
   <span slot="caption">Cart</span>
@@ -692,19 +692,19 @@ import { Panel } from '../components/Panel.aster';
 </Panel>
 ```
 
-The default slot becomes props.children and each named slot becomes the prop of the same name. Astro supplies rendered slot HTML. Render those props as views. With client:visible, the server sends the section and Astro activates it when visible. Use client:load for immediate activation, client:idle for idle time, or client:media="(min-width: 50em)" for a media query. Omit the directive for static HTML. Use client:only="aster" to mount entirely in the browser.
+The default slot becomes props.children and each named slot becomes the prop of the same name. Astro supplies rendered slot HTML. Render those props as views. With client:visible, the server sends the section and Astro activates it when visible. Use client:load for immediate activation, client:idle for idle time, or client:media="(min-width: 50em)" for a media query. Omit the directive for static HTML. Use client:only="blokd" to mount entirely in the browser.
 
-Astro owns the activation schedule. Its island contains Aster's claim markers. The client renderer attaches to the existing children, preserves compatible input state and disposes on astro:unmount during client navigation. The standalone installRevival bootstrap belongs to Aster-rendered documents.
+Astro owns the activation schedule. Its island contains Blokd's claim markers. The client renderer attaches to the existing children, preserves compatible input state and disposes on astro:unmount during client navigation. The standalone installRevival bootstrap belongs to Blokd-rendered documents.
 
 ## Adapter entry points
 
-The default integration is also exported as asterAstro. Its types are AsterAstroOptions, AstroIntegration, AstroRendererConfig and AstroSetupContext. The default export of `@fierst/aster/astro/server` exposes check and renderToStaticMarkup, also available as named exports. The former selects Aster components. The latter receives Component, props, slots and optional AstroComponentMetadata and asynchronously returns AstroServerRenderResult with html and optional attrs. AstroServerRenderer describes that contract.
+The default integration is also exported as blokdAstro. Its types are BlokdAstroOptions, AstroIntegration, AstroRendererConfig and AstroSetupContext. The default export of `@fierst/blokd/astro/server` exposes check and renderToStaticMarkup, also available as named exports. The former selects Blokd components. The latter receives Component, props, slots and optional AstroComponentMetadata and asynchronously returns AstroServerRenderResult with html and optional attrs. AstroServerRenderer describes that contract.
 
-The default export of `@fierst/aster/astro/client` accepts the island element and returns an async function accepting Component, props, slots and AstroClientOptions (client directive). It claims existing HTML or mounts fresh content for an empty or client-only island. Astro invokes these adapter functions for you.
+The default export of `@fierst/blokd/astro/client` accepts the island element and returns an async function accepting Component, props, slots and AstroClientOptions (client directive). It claims existing HTML or mounts fresh content for an empty or client-only island. Astro invokes these adapter functions for you.
 
-# Aster API reference
+# Blokd API reference
 
-The package is ESM. Import browser APIs from `@fierst/aster`, server rendering from `@fierst/aster/ssr`, and build integrations in configuration files. The package requires Node 20.19 or later. Contributors use the Node version in `.node-version`.
+The package is ESM. Import browser APIs from `@fierst/blokd`, server rendering from `@fierst/blokd/ssr`, and build integrations in configuration files. The package requires Node 20.19 or later. Contributors use the Node version in `.node-version`.
 
 ## Components and DOM ownership
 
@@ -735,18 +735,18 @@ A synchronous generator retains local variables between yields. Read incoming pr
 Use the `html` tag in JavaScript modules for fixed markup with dynamic children or whole attribute values. Each template site caches its structure. For two-way binding in tagged HTML, pass a signal or an explicit getter/setter pair. For example, this browser module mounts and disposes a small form.
 
 ```js
-import { html, render, signal } from '@fierst/aster';
+import { html, render, signal } from '@fierst/blokd';
 
 const name = signal('');
 const dispose = render(html`<input aria-label="Name" bind:value=${name} />`, document.body);
 // When the host removes this form, call dispose().
 ```
 
-The `@fierst/aster/jsx-runtime` and `@fierst/aster/jsx-dev-runtime` entries expose `jsx`, `jsxs`, `jsxDEV`, `Fragment`, the TypeScript `JSX` namespace and the three slot helpers. Automatic JSX uses cached runtime templates. Use the Vite plugin for binding transforms, source maps, HMR and island metadata.
+The `@fierst/blokd/jsx-runtime` and `@fierst/blokd/jsx-dev-runtime` entries expose `jsx`, `jsxs`, `jsxDEV`, `Fragment`, the TypeScript `JSX` namespace and the three slot helpers. Automatic JSX uses cached runtime templates. Use the Vite plugin for binding transforms, source maps, HMR and island metadata.
 
 ### Compiler and adapter vocabulary
 
-`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, and `__asterHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
+`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, and `__blokdHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
 
 ## Custom elements and styles
 
@@ -756,15 +756,15 @@ The default mount is light DOM. Use shadow: true or 'open' for an open shadow ro
 
 ## Router
 
-`@fierst/aster/router` exports Router, navigate, matchRoute, useLocation, useParams, useSearchParams and the RouteDef and RouteMatch types. Declare routes in priority order. A RouteDef has path and component. A match contains route, decoded params, pathname and search (URLSearchParams). matchRoute(routes, url) returns the first match or null. Literal segments, :name and * work with both matchers. Wildcard captures use numeric names in the fallback.
+`@fierst/blokd/router` exports Router, navigate, matchRoute, useLocation, useParams, useSearchParams and the RouteDef and RouteMatch types. Declare routes in priority order. A RouteDef has path and component. A match contains route, decoded params, pathname and search (URLSearchParams). matchRoute(routes, url) returns the first match or null. Literal segments, :name and * work with both matchers. Wildcard captures use numeric names in the fallback.
 
 Router passes {params, pathname, search} to the matched component. Its optional fallback receives {pathname} on a miss. Without a fallback the router renders empty content. Supply url for a controlled location, including the query string during SSR. Omit it in a client router that follows browser navigation. useLocation() reads the current URL, useParams<T>() reads the captures, and useSearchParams() parses the query.
 
-Use ordinary links for navigation. Set transitions={false} on Router to disable its view transitions. navigate(to, {replace, transition}) uses browser navigation when available, otherwise History API and the supplied transition setting. With the History fallback Aster intercepts unmodified primary clicks on root-relative links, skips download, target and data-aster-reload links, and listens for popstate. Configure your host to serve direct route requests as well.
+Use ordinary links for navigation. Set transitions={false} on Router to disable its view transitions. navigate(to, {replace, transition}) uses browser navigation when available, otherwise History API and the supplied transition setting. With the History fallback Blokd intercepts unmodified primary clicks on root-relative links, skips download, target and data-blokd-reload links, and listens for popstate. Configure your host to serve direct route requests as well.
 
 ## Server output and activation
 
-| Import from @fierst/aster/ssr                | Result                                                                                                                                                                                                |
+| Import from @fierst/blokd/ssr                | Result                                                                                                                                                                                                |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | renderToString(view, opts?)                  | HTML fragment. Synchronous generators render their first step. Async generators produce empty content in this mode.                                                                                   |
 | renderToStringAsync(view, opts?)             | Promise of a fragment. Consumes finite async generators and renders their final view.                                                                                                                 |
@@ -774,15 +774,15 @@ Use ordinary links for navigation. Set transitions={false} on Router to disable 
 | streamResponse(view, opts?, status = 200)    | Fetch Response backed by the document stream.                                                                                                                                                         |
 | resolveIslandSrc(src, manifest?, base = '/') | Resolve a source path through a RevivalManifest, preserving its #export. Accepts a filename or {file} entry. Relative targets use base. Missing entries keep the original URL.                        |
 
-Fragment SSROptions are revive (opt in), manifest and base. DocumentOptions supports those and defaults revive to true, lang to 'en', and title to 'Aster'. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use {revive: false}. Streaming swaps still use scripts to display deferred content.
+Fragment SSROptions are revive (opt in), manifest and base. DocumentOptions supports those and defaults revive to true, lang to 'en', and title to 'Blokd'. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use {revive: false}. Streaming swaps still use scripts to display deferred content.
 
 Island props support null, undefined, strings, booleans, finite numbers, arrays, plain objects, valid dates, URLSearchParams, templates, client component views and exported client callbacks. These values and module references are visible to the browser. For a captured callback, export the owning component so the browser can recreate the closure. The encoder reports a path when a value is cyclic, a server-only closure, or an unsupported instance.
 
-`installRevival(runtimeUrl?)` from `@fierst/aster/revive` installs delegated listeners in the browser and returns a function to abort those listeners. Install once per document. Pointer entry and focus preload a module. Keydown, click, input, change and submit activate the closest dormant island, claim its DOM, then replay the interaction. To activate at startup, mark the island wrapper itself with data-aster-eager. Removed activated islands are disposed. A failed import/claim dispatches a bubbling aster:revival-error with the error in event.detail. A later interaction can retry.
+`installRevival(runtimeUrl?)` from `@fierst/blokd/revive` installs delegated listeners in the browser and returns a function to abort those listeners. Install once per document. Pointer entry and focus preload a module. Keydown, click, input, change and submit activate the closest dormant island, claim its DOM, then replay the interaction. To activate at startup, mark the island wrapper itself with data-blokd-eager. Removed activated islands are disposed. A failed import/claim dispatches a bubbling blokd:revival-error with the error in event.detail. A later interaction can retry.
 
 ## Vite configuration and production builds
 
-`@fierst/aster/vite` exports default and named aster(options?) plus AsterPluginOptions and FilterPattern. Include defaults to ['.tsx', '.jsx'], exclude to [], runtimeImport to '@fierst/aster', manifestFile to 'aster-manifest.json'. Use the option names `include`, `exclude`, `runtimeImport`, and `manifestFile`. Each filter accepts strings or regular expressions in an array. A leading dot denotes an extension suffix, wildcard patterns match paths, and other strings match substrings. Excludes take precedence.
+`@fierst/blokd/vite` exports default and named blokd(options?) plus BlokdPluginOptions and FilterPattern. Include defaults to ['.tsx', '.jsx'], exclude to [], runtimeImport to '@fierst/blokd', manifestFile to 'blokd-manifest.json'. Use the option names `include`, `exclude`, `runtimeImport`, and `manifestFile`. Each filter accepts strings or regular expressions in an array. A leading dot denotes an extension suffix, wildcard patterns match paths, and other strings match substrings. Excludes take precedence.
 
 The pre-transform parses with Oxc, emits hoisted templates and source mappings, then lets Vite strip TypeScript. Client builds preserve reached client exports and emit the manifest, runtime and revival entry chunks. Include every island module in the client build graph. Deploy the client assets at the configured Vite base and give the server the manifest from that same build. An SSR-only build does not produce the client manifest.
 
@@ -794,5 +794,5 @@ The pre-transform parses with Oxc, emits hoisted templates and source mappings, 
 | Async child keeps reloading                              | Compare its props by identity. Move stable loader callbacks outside the parent render loop.                                                                                                                       |
 | Input moves to a different list item                     | Key rows by stable record IDs. Keep server and first client output compatible and preserve SSR markers.                                                                                                           |
 | Server content is missing or a streaming response stalls | Choose an async renderer and make the generator finite. Yield the loading view before slow work.                                                                                                                  |
-| First interaction does nothing in production             | Inspect data-aster-src, its export name, the two loader URLs, and the network response for each module. Check aster:revival-error and the deployment base.                                                        |
+| First interaction does nothing in production             | Inspect data-blokd-src, its export name, the two loader URLs, and the network response for each module. Check blokd:revival-error and the deployment base.                                                        |
 | A lesson runs locally but fails in the learning editor   | The editor accepts JavaScript/JSX, a component named App or a default export, and supported named imports from the core package. Use a scaffolded project for TypeScript, router, Astro, and third-party imports. |

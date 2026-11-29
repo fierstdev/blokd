@@ -1,8 +1,8 @@
-// Aster — First-Class Vite+ (`vp`) / Rolldown Plugin
+// Blokd — First-Class Vite+ (`vp`) / Rolldown Plugin
 // 1. Parse original JSX/TSX with Oxc before Vite's language transforms.
 // 2. Lower JSX into hoisted `_tpl()` / `_slot()` / `_comp()` calls and a V3 source map.
-// 3. Injects in-place HMR (`__asterHmrAccept`) during `vp dev`.
-// 4. Emits preserved island chunks & `aster-manifest.json` during `vp build` so production
+// 3. Injects in-place HMR (`__blokdHmrAccept`) during `vp dev`.
+// 4. Emits preserved island chunks & `blokd-manifest.json` during `vp build` so production
 //    SSR Lazy Revival resolves directly to real content-hashed Rolldown bundle URLs!
 
 import type { CompileOptions } from './compiler.ts';
@@ -10,7 +10,7 @@ import { compileModule } from './compiler-oxc.ts';
 
 export type FilterPattern = string | RegExp;
 
-export interface AsterPluginOptions extends Omit<
+export interface BlokdPluginOptions extends Omit<
   CompileOptions,
   'moduleUrl' | 'hmr' | 'sourceFile'
 > {
@@ -18,7 +18,7 @@ export interface AsterPluginOptions extends Omit<
   include?: readonly FilterPattern[];
   /** Optional path patterns to skip (useful in multi-framework Astro projects) */
   exclude?: readonly FilterPattern[];
-  /** Manifest filename emitted on client builds (default: 'aster-manifest.json') */
+  /** Manifest filename emitted on client builds (default: 'blokd-manifest.json') */
   manifestFile?: string;
 }
 
@@ -38,16 +38,16 @@ function matchesPattern(id: string, pattern: FilterPattern): boolean {
   return id.includes(pattern);
 }
 
-export function aster(options: AsterPluginOptions = {}) {
+export function blokd(options: BlokdPluginOptions = {}) {
   const include = options.include ?? ['.tsx', '.jsx'];
   const exclude = options.exclude ?? [];
-  const manifestFile = options.manifestFile ?? 'aster-manifest.json';
+  const manifestFile = options.manifestFile ?? 'blokd-manifest.json';
   let rootDir = '';
   let base = '/';
   let isBuild = false;
   let isSsrBuild = false;
   const clientEntries = new Map<string, string>();
-  const virtualPrefix = '\0aster:client:';
+  const virtualPrefix = '\0blokd:client:';
   const islandModules = new Map<string, string>(); // absId -> canonical relPath ("/src/Counter.tsx")
 
   function toRelPath(absId: string): string {
@@ -59,9 +59,9 @@ export function aster(options: AsterPluginOptions = {}) {
   }
 
   return {
-    name: 'aster',
+    name: 'blokd',
     enforce: 'pre' as const,
-    // Vite handles remaining TypeScript after Aster emits the slots.
+    // Vite handles remaining TypeScript after Blokd emits the slots.
     config() {
       return {
         oxc: {
@@ -85,23 +85,23 @@ export function aster(options: AsterPluginOptions = {}) {
     },
     load(id: string) {
       if (id === virtualPrefix + 'runtime') {
-        return `export { claim, _decodeIslandValue } from ${JSON.stringify(options.runtimeImport ?? '@fierst/aster')};`;
+        return `export { claim, _decodeIslandValue } from ${JSON.stringify(options.runtimeImport ?? '@fierst/blokd')};`;
       }
       if (id === virtualPrefix + 'revive')
-        return "export { installRevival } from '@fierst/aster/revive';";
+        return "export { installRevival } from '@fierst/blokd/revive';";
     },
     buildStart(this: any) {
       islandModules.clear();
       clientEntries.clear();
       if (!isBuild || isSsrBuild) return;
       for (const [name, specifier] of [
-        ['runtime', '@fierst/aster'],
-        ['revive', '@fierst/aster/revive'],
+        ['runtime', '@fierst/blokd'],
+        ['revive', '@fierst/blokd/revive'],
       ]) {
         const ref = this.emitFile({
           type: 'chunk',
           id: virtualPrefix + name,
-          name: 'aster-' + name,
+          name: 'blokd-' + name,
           preserveSignature: 'strict',
         });
         clientEntries.set(specifier, ref);
@@ -114,7 +114,7 @@ export function aster(options: AsterPluginOptions = {}) {
 
       const relPath = toRelPath(cleanId);
       const result = compileModule(code, {
-        runtimeImport: options.runtimeImport ?? '@fierst/aster',
+        runtimeImport: options.runtimeImport ?? '@fierst/blokd',
         moduleUrl: relPath,
         sourceFile: relPath,
         hmr: !isBuild,
@@ -176,4 +176,4 @@ export function aster(options: AsterPluginOptions = {}) {
   };
 }
 
-export default aster;
+export default blokd;

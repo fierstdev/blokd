@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite-plus';
-import aster from '@fierst/aster/vite';
+import blokd from '@fierst/blokd/vite';
 
 export default defineConfig({
-  plugins: [aster()],
+  plugins: [blokd()],
   lint: {
     ignorePatterns: ['node_modules/**', 'dist/**'],
     options: {

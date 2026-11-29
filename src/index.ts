@@ -1,4 +1,4 @@
-// Aster — Public Core Entry Point
+// Blokd — Public Core Entry Point
 export {
   SLOT,
   COMP,
@@ -19,7 +19,7 @@ export {
   claim,
   ErrorBoundary,
   defineElement,
-  __asterHmrAccept,
+  __blokdHmrAccept,
   type Signal,
   type Ctx,
   type Context,

@@ -1,6 +1,6 @@
-import { renderDocument, streamResponse, type RevivalManifest } from '@fierst/aster/ssr';
+import { renderDocument, streamResponse, type RevivalManifest } from '@fierst/blokd/ssr';
 import { Panel, List, Check, Routed, Composition, activate, NativeForm } from './Panel';
-import { Router } from '@fierst/aster/router';
+import { Router } from '@fierst/blokd/router';
 
 export async function formDocuments(manifest: RevivalManifest, nonce: string) {
   const options = { manifest, nonce, importmap: {} };

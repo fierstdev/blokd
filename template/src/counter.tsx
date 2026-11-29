@@ -1,4 +1,4 @@
-import type { Ctx } from '@fierst/aster';
+import type { Ctx } from '@fierst/blokd';
 
 export function* Counter(props: { label?: string }, ctx: Ctx<{ label?: string }>) {
   let count = 0;

@@ -3,15 +3,15 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
-import aster from './src/vite.ts';
+import blokd from './src/vite.ts';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   plugins: [
-    aster(),
+    blokd(),
     {
-      name: 'aster-site-handbook',
+      name: 'blokd-site-handbook',
       apply: 'build',
       generateBundle() {
         this.emitFile({
@@ -25,15 +25,15 @@ export default defineConfig({
 
   resolve: {
     alias: {
-      '@fierst/aster/jsx-runtime': resolve(rootDir, 'src/jsx-runtime.ts'),
-      '@fierst/aster/router': resolve(rootDir, 'src/router.ts'),
-      '@fierst/aster/ssr': resolve(rootDir, 'src/ssr.ts'),
-      '@fierst/aster/revive': resolve(rootDir, 'src/revive.ts'),
-      '@fierst/aster/vite': resolve(rootDir, 'src/vite.ts'),
-      '@fierst/aster/astro/server': resolve(rootDir, 'src/astro/server.ts'),
-      '@fierst/aster/astro/client': resolve(rootDir, 'src/astro/client.ts'),
-      '@fierst/aster/astro': resolve(rootDir, 'src/astro/index.ts'),
-      '@fierst/aster': resolve(rootDir, 'src/index.ts'),
+      '@fierst/blokd/jsx-runtime': resolve(rootDir, 'src/jsx-runtime.ts'),
+      '@fierst/blokd/router': resolve(rootDir, 'src/router.ts'),
+      '@fierst/blokd/ssr': resolve(rootDir, 'src/ssr.ts'),
+      '@fierst/blokd/revive': resolve(rootDir, 'src/revive.ts'),
+      '@fierst/blokd/vite': resolve(rootDir, 'src/vite.ts'),
+      '@fierst/blokd/astro/server': resolve(rootDir, 'src/astro/server.ts'),
+      '@fierst/blokd/astro/client': resolve(rootDir, 'src/astro/client.ts'),
+      '@fierst/blokd/astro': resolve(rootDir, 'src/astro/index.ts'),
+      '@fierst/blokd': resolve(rootDir, 'src/index.ts'),
     },
   },
 

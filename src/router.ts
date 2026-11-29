@@ -1,4 +1,4 @@
-// Aster Router — Browser-Native Navigation API + URLPattern + View Transitions
+// Blokd Router — Browser-Native Navigation API + URLPattern + View Transitions
 // Plain `<a href="/...">` tags work natively with zero `<Link>` wrapper.
 // Gracefully falls back to History API when `window.navigation` is unavailable.
 
@@ -74,7 +74,7 @@ function decodeParam(value: string) {
 
 /** Match a pathname + search using native URLPattern or the literal/segment/wildcard fallback. */
 export function matchRoute(routes: readonly RouteDef[], urlStr: string): RouteMatch | null {
-  const parsed = new URL(urlStr, 'http://aster.local');
+  const parsed = new URL(urlStr, 'http://blokd.local');
   const pathname = parsed.pathname;
 
   for (const route of routes) {
@@ -168,7 +168,7 @@ export function* Router(
         )
           return;
         const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-        if (!a || a.target || a.hasAttribute('download') || a.hasAttribute('data-aster-reload'))
+        if (!a || a.target || a.hasAttribute('download') || a.hasAttribute('data-blokd-reload'))
           return;
         const href = a.getAttribute('href')!;
         if (!href.startsWith('/') || href.startsWith('//')) return;

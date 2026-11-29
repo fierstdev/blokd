@@ -1,4 +1,4 @@
-import type { ComponentFn } from '@fierst/aster';
+import type { ComponentFn } from '@fierst/blokd';
 declare global {
   interface GlobalEventHandlersEventMap {
     'profile-update': CustomEvent<{ name: string }>;

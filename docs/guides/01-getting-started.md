@@ -1,6 +1,6 @@
-# 01. Getting Started with Aster (Vite+)
+# 01. Getting Started with Blokd (Vite+)
 
-Aster pairs a browser-native generator runtime with Vite+ for development, testing, type checking and production builds. Use Node 20.19 or later for the package. The repository uses the version listed in `.node-version`.
+Blokd pairs a browser-native generator runtime with Vite+ for development, testing, type checking and production builds. Use Node 20.19 or later for the package. The repository uses the version listed in `.node-version`.
 
 ---
 
@@ -21,23 +21,23 @@ irm https://vite.plus/ps1 | iex
 ## 2. Scaffold a New App in 30 Seconds
 
 ```bash
-vp dlx @fierst/aster my-app
+vp dlx @fierst/blokd my-app
 cd my-app
 vp install
 vp dev
 ```
 
-_(From inside the Aster repo itself, you can also run `node bin/create.mjs my-app`.)_
+_(From inside the Blokd repo itself, you can also run `node bin/create.mjs my-app`.)_
 
-The CLI names are `aster` and `create-aster`. The default target is `my-aster-app`. Use an empty directory. The optional `--force` flag overwrites matching starter files in an existing directory. Scaffolding copies files and leaves dependency installation to you.
+The CLI names are `blokd` and `create-blokd`. The default target is `my-blokd-app`. Use an empty directory. The optional `--force` flag overwrites matching starter files in an existing directory. Scaffolding copies files and leaves dependency installation to you.
 
-Open the URL printed by `vp dev`. Edit `src/main.tsx`, then click the button from `src/counter.tsx` to see local state persist. To add an optional AsterUI button, run `npm run ui -- add button`, install the dependencies printed by the CLI and import `Button` from `./ui/button`. Run `vp build` to create the static client site in `dist/` and `vp preview` to try it locally. Configure your static host to serve `index.html` for client routes.
+Open the URL printed by `vp dev`. Edit `src/main.tsx`, then click the button from `src/counter.tsx` to see local state persist. To add an optional Blokd UI button, run `npm run ui -- add button`, install the dependencies printed by the CLI and import `Button` from `./ui/button`. Run `vp build` to create the static client site in `dist/` and `vp preview` to try it locally. Configure your static host to serve `index.html` for client routes.
 
 ---
 
 ## 3. Run the Framework Playground & Tests
 
-From the `aster` repository root:
+From the `blokd` repository root:
 
 ```bash
 vp install      # Install repository dependencies
@@ -50,23 +50,23 @@ vp pack         # Builds publishable ESM + .d.ts bundles into dist/
 
 ---
 
-## 4. Use Aster in Any Vite+ App
+## 4. Use Blokd in Any Vite+ App
 
-Install `@fierst/aster` in the app (for example, `npm install @fierst/aster`). Add `aster()` from `@fierst/aster/vite` to your `vite.config.ts`:
+Install `@fierst/blokd` in the app (for example, `npm install @fierst/blokd`). Add `blokd()` from `@fierst/blokd/vite` to your `vite.config.ts`:
 
 ```ts
 import { defineConfig } from 'vite-plus';
-import aster from '@fierst/aster/vite';
+import blokd from '@fierst/blokd/vite';
 
 export default defineConfig({
-  plugins: [aster()],
+  plugins: [blokd()],
 });
 ```
 
-Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/aster"` in `tsconfig.json`, and write standard `.tsx` components:
+Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components:
 
 ```tsx
-import { render } from '@fierst/aster';
+import { render } from '@fierst/blokd';
 
 export function* Counter() {
   let count = 0;
@@ -78,7 +78,7 @@ export function* Counter() {
 render(<Counter />, document.getElementById('app')!);
 ```
 
-The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Aster lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
+The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Blokd lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
 
 ---
 
@@ -87,8 +87,8 @@ The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. A
 Use a TSX server entry in a Fetch-based host. Build and serve the client assets first, then import that build's manifest in your server bundle.
 
 ```tsx
-import manifest from '../dist/aster-manifest.json' with { type: 'json' };
-import { htmlResponse } from '@fierst/aster/ssr';
+import manifest from '../dist/blokd-manifest.json' with { type: 'json' };
+import { htmlResponse } from '@fierst/blokd/ssr';
 import { App } from './app.tsx';
 
 export default {
@@ -103,4 +103,4 @@ export default {
 };
 ```
 
-For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/aster-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.
+For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/blokd-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.

@@ -60,15 +60,15 @@ jobs:
           test -f dist/astro/index.mjs
           test -f dist/astro/server.mjs
           test -f dist/astro/client.mjs
-          test -f dist-site/aster-manifest.json
+          test -f dist-site/blokd-manifest.json
 
       - name: Verify Scaffolder Smoke Test
         run: |
-          node bin/create.mjs /tmp/aster-smoke-app
-          test -f /tmp/aster-smoke-app/package.json
-          test -f /tmp/aster-smoke-app/vite.config.ts
-          test -f /tmp/aster-smoke-app/tsconfig.json
-          test -f /tmp/aster-smoke-app/src/main.tsx
+          node bin/create.mjs /tmp/blokd-smoke-app
+          test -f /tmp/blokd-smoke-app/package.json
+          test -f /tmp/blokd-smoke-app/vite.config.ts
+          test -f /tmp/blokd-smoke-app/tsconfig.json
+          test -f /tmp/blokd-smoke-app/src/main.tsx
 
   browser-tests:
     name: Real-Chromium Browser Tests

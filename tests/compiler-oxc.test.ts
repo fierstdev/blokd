@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { compileModule } from '../src/compiler-oxc.ts';
 import { compileJSX } from '../playground/compiler.ts';
 import { LESSONS } from '../playground/lessons.ts';
-import aster from '../src/vite.ts';
+import blokd from '../src/vite.ts';
 
 describe('Oxc build compiler', () => {
   it('preserves parenthesized sequences as one slot in both compilers', () => {
@@ -49,9 +49,9 @@ describe('Oxc build compiler', () => {
       'export { Inner as Counter, fire as click }; function* Inner(){yield 1} const fire=()=>1; function Card(){return 2} export default Card;',
       { moduleUrl: '/a.jsx', hmr: true },
     );
-    expect(result.code).toContain('Inner.__asterSrc = "/a.jsx#Counter"');
-    expect(result.code).toContain('fire.__asterOwnerSrc = "/a.jsx#click"');
-    expect(result.code).toContain('Card.__asterHmrId = "/a.jsx#default"');
+    expect(result.code).toContain('Inner.__blokdSrc = "/a.jsx#Counter"');
+    expect(result.code).toContain('fire.__blokdOwnerSrc = "/a.jsx#click"');
+    expect(result.code).toContain('Card.__blokdHmrId = "/a.jsx#default"');
   });
   it('shares slot output with the browser editor for every lesson', () => {
     for (const { starter, solution } of LESSONS) {
@@ -67,8 +67,8 @@ describe('Oxc build compiler', () => {
     const result = compileModule(source, { moduleUrl: '/Save.tsx', hmr: true });
     expect(result.exportedStateless).toEqual(['Save']);
     expect(result.exportedCallbacks).toEqual(['title']);
-    expect(result.code).toContain('Save.__asterOwnerSrc = "/Save.tsx#Save"');
-    expect(result.code).toContain('Save.__asterHmrId');
+    expect(result.code).toContain('Save.__blokdOwnerSrc = "/Save.tsx#Save"');
+    expect(result.code).toContain('Save.__blokdHmrId');
   });
 
   it('only recovers comment-only opening-tag braces and reports unrelated syntax errors', () => {
@@ -140,7 +140,7 @@ describe('Oxc build compiler', () => {
             if (url === id) return source;
           },
         },
-        aster(),
+        blokd(),
       ],
     });
     try {

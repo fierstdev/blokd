@@ -1,6 +1,6 @@
-# Aster Documentation
+# Blokd Documentation
 
-Aster combines **Vite+ (`vp`)** for zero-config Rust-powered tooling with a tiny, unopinionated, browser-native runtime powered by **JavaScript Generator Components (`function*`)**, **Slot-Compiled Templates**, **Unified Web Components**, and **Automatic Event-Delegated Lazy Revival**.
+Blokd combines **Vite+ (`vp`)** for zero-config Rust-powered tooling with a tiny, unopinionated, browser-native runtime powered by **JavaScript Generator Components (`function*`)**, **Slot-Compiled Templates**, **Unified Web Components**, and **Automatic Event-Delegated Lazy Revival**.
 
 ## Guides
 
@@ -9,7 +9,7 @@ Aster combines **Vite+ (`vp`)** for zero-config Rust-powered tooling with a tiny
 3. [Composable UI Flows with `yield*`](./guides/03-composable-ui-flows.md) — Confirmation modals, multi-step wizards, and automatic teardown propagation.
 4. [Unified Web Components & Native Styling](./guides/04-web-components-and-styling.md) — `defineElement()`, typed attribute coercion, `@scope`, and `CSSStyleSheet`.
 5. [Routing, Automatic Lazy Revival, and Error Boundaries](./guides/05-routing-ssr-and-revival.md) — Navigation API + plain `<a>` + View Transitions, automatic zero-syntax resumability, and `<ErrorBoundary>`.
-6. [Using Aster in Astro](./guides/06-astro.md) — Configure a mixed-framework project, pass slots and choose when an island activates.
+6. [Using Blokd in Astro](./guides/06-astro.md) — Configure a mixed-framework project, pass slots and choose when an island activates.
 
 ## Reference
 

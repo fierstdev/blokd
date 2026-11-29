@@ -1,4 +1,4 @@
 import { defineConfig } from 'astro/config';
-import aster from '@fierst/aster/astro';
+import blokd from '@fierst/blokd/astro';
 
-export default defineConfig({ integrations: [aster()], outDir: './astro-dist' });
+export default defineConfig({ integrations: [blokd()], outDir: './astro-dist' });

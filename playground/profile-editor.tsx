@@ -1,4 +1,4 @@
-import type { Ctx } from '@fierst/aster';
+import type { Ctx } from '@fierst/blokd';
 
 type ProfileProps = { initial: string; save(name: string, signal: AbortSignal): Promise<void> };
 
@@ -92,7 +92,7 @@ export function ProfileDemo() {
       initial="Ada"
       save={async (name, signal) => {
         signal.throwIfAborted();
-        localStorage.setItem('aster-profile-name', name);
+        localStorage.setItem('blokd-profile-name', name);
       }}
     />
   );

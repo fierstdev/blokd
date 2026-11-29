@@ -1,4 +1,4 @@
-// Aster JSX-to-Slot Compiler
+// Blokd JSX-to-Slot Compiler
 // Shared slot emission for the build compiler and the playground.
 // Lowers:
 //   - Intrinsic JSX trees -> hoisted module-level `_tpl(html, bindings)` + `_slot(_tN, values, key)`
@@ -6,13 +6,13 @@
 //   - Intrinsic spread props (`<button {...rest}>`) -> `{ kind: 'spread', path }` binding
 //   - JSX comments (`{/* note */}`) -> stripped cleanly with adjacent text node merging
 //   - Two-way bindings (`bind:value={draft}`) -> `[() => draft, (_v) => (draft = _v)]`
-//   - Exported stateful generators (`export function* Counter`) -> automatic `Counter.__asterSrc = '...'`
-//   - Optional Vite+ HMR (`hmr: true`) -> automatic `import.meta.hot.accept(...)` + `__asterHmrAccept`
+//   - Exported stateful generators (`export function* Counter`) -> automatic `Counter.__blokdSrc = '...'`
+//   - Optional Vite+ HMR (`hmr: true`) -> automatic `import.meta.hot.accept(...)` + `__blokdHmrAccept`
 
 export interface CompileOptions {
-  /** Import specifier for Aster runtime helpers (default: '@fierst/aster') */
+  /** Import specifier for Blokd runtime helpers (default: '@fierst/blokd') */
   runtimeImport?: string;
-  /** Canonical module URL for automatic Lazy Revival `__asterSrc` & HMR stamping */
+  /** Canonical module URL for automatic Lazy Revival `__blokdSrc` & HMR stamping */
   moduleUrl?: string;
   /** Emit Vite+ HMR self-accept wiring (enabled during `vp dev`) */
   hmr?: boolean;
@@ -193,7 +193,7 @@ export class SlotEmitter {
           const idx = bindings.length;
           bindings.push({ kind: 'spread', path: [...path] });
           values.push(a.value!);
-          open += ` data-aster-a${idx}=""`;
+          open += ` data-blokd-a${idx}=""`;
           continue;
         }
         if (a.name === 'key') {
@@ -215,7 +215,7 @@ export class SlotEmitter {
               ? 'true'
               : JSON.stringify(a.value);
           values.push(expr);
-          open += ` data-aster-a${idx}=""`;
+          open += ` data-blokd-a${idx}=""`;
         }
       }
       if (VOID_TAGS.has(node.tag)) return open + '>';
@@ -231,14 +231,14 @@ export class SlotEmitter {
           const idx = bindings.length;
           bindings.push({ kind: 'node', path: [...path, domChildIdx] });
           values.push(ch.code);
-          inner += `<!--aster:${idx}-->`;
+          inner += `<!--blokd:${idx}-->`;
           domChildIdx++;
         } else if (ch.kind === 'el') {
           if (ch.tag === '' || this.isComponentTag(ch.tag)) {
             const idx = bindings.length;
             bindings.push({ kind: 'node', path: [...path, domChildIdx] });
             values.push(this.emitJSX(ch));
-            inner += `<!--aster:${idx}-->`;
+            inner += `<!--blokd:${idx}-->`;
             domChildIdx++;
           } else {
             inner += buildHtml(ch, [...path, domChildIdx]);
@@ -285,32 +285,32 @@ export function emitModule(
   }: Record<'generators' | 'stateless' | 'callbacks', { name: string; exportKey: string }[]>,
   isEntry = /\brender\s*\(/.test(body),
 ) {
-  const runtimeImport = options.runtimeImport ?? '@fierst/aster';
+  const runtimeImport = options.runtimeImport ?? '@fierst/blokd';
 
   const footer: string[] = [];
   if (options.moduleUrl) {
     for (const g of generators) {
       footer.push(
-        `${g.name}.__asterSrc = ${JSON.stringify(`${options.moduleUrl}#${g.exportKey}`)};`,
+        `${g.name}.__blokdSrc = ${JSON.stringify(`${options.moduleUrl}#${g.exportKey}`)};`,
       );
     }
     for (const s of [...stateless, ...callbacks]) {
       footer.push(
-        `${s.name}.__asterOwnerSrc = ${JSON.stringify(`${options.moduleUrl}#${s.exportKey}`)};`,
+        `${s.name}.__blokdOwnerSrc = ${JSON.stringify(`${options.moduleUrl}#${s.exportKey}`)};`,
       );
     }
     if (options.hmr) {
       for (const s of stateless) {
         footer.push(
-          `${s.name}.__asterHmrId = ${JSON.stringify(`${options.moduleUrl}#${s.exportKey}`)};`,
+          `${s.name}.__blokdHmrId = ${JSON.stringify(`${options.moduleUrl}#${s.exportKey}`)};`,
         );
       }
       // Inject self-accepting HMR handler for component modules (skip entry files that call top-level `render(`)
       const hasComponents = generators.length > 0 || stateless.length > 0;
       if (hasComponents && !isEntry) {
-        lowerer.usedHelpers.add('__asterHmrAccept');
+        lowerer.usedHelpers.add('__blokdHmrAccept');
         footer.push(
-          `if (import.meta.hot) { import.meta.hot.accept((_m) => { if (_m) ${lowerer.local('__asterHmrAccept')}(${JSON.stringify(options.moduleUrl)}, _m); }); }`,
+          `if (import.meta.hot) { import.meta.hot.accept((_m) => { if (_m) ${lowerer.local('__blokdHmrAccept')}(${JSON.stringify(options.moduleUrl)}, _m); }); }`,
         );
       }
     }

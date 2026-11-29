@@ -1,4 +1,4 @@
-# Aster release checklist
+# Blokd release checklist
 
 ## Verify the candidate
 
@@ -26,7 +26,7 @@ The package smoke test installs the tarball in a temporary directory and runs it
 
 ```bash
 # Substitute the version from package.json.
-git tag -a vX.Y.Z -m "Aster vX.Y.Z"
+git tag -a vX.Y.Z -m "Blokd vX.Y.Z"
 git push origin vX.Y.Z
 ```
 

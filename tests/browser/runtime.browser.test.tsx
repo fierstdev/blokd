@@ -10,16 +10,16 @@ import {
   ErrorBoundary,
   defineElement,
   css,
-  __asterHmrAccept,
+  __blokdHmrAccept,
   type Ctx,
-} from '@fierst/aster';
-import { renderToString, renderToStream } from '@fierst/aster/ssr';
-import { installRevival } from '@fierst/aster/revive';
+} from '@fierst/blokd';
+import { renderToString, renderToStream } from '@fierst/blokd/ssr';
+import { installRevival } from '@fierst/blokd/revive';
 import { LESSONS } from '../../playground/lessons.ts';
 import { mountSandbox } from '../../playground/sandbox.ts';
 import { LearnView } from '../../playground/learn.tsx';
 import astroServer from '../../src/astro/server.ts';
-import hydrateAster from '../../src/astro/client.ts';
+import hydrateBlokd from '../../src/astro/client.ts';
 
 let root: HTMLDivElement;
 let dispose: (() => void) | null = null;
@@ -38,7 +38,7 @@ afterEach(() => {
   root.remove();
 });
 
-describe('Aster Real-Browser DOM Runtime', () => {
+describe('Blokd Real-Browser DOM Runtime', () => {
   it('previews default exports, preserves module-like text, and respects import aliases', () => {
     for (const declaration of [
       'export default function* Screen(){yield text()}',
@@ -47,7 +47,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
     ]) {
       const preview = mountSandbox(
         `
-        import { signal as render } from '@fierst/aster'
+        import { signal as render } from '@fierst/blokd'
         const text = render("export default function App()")
         ${declaration}
       `,
@@ -61,7 +61,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
       }
     }
     expect(mountSandbox("import {Widget} from './Widget.js';", root).error).toMatch(
-      /imports from @fierst\/aster/,
+      /imports from @fierst\/blokd/,
     );
   });
 
@@ -315,7 +315,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
   it('identifies the island, slot and path on a development claim fallback', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      root.dataset.asterSrc = '/profile.js#Profile';
+      root.dataset.blokdSrc = '/profile.js#Profile';
       root.innerHTML = '<section></section>';
       function Profile() {
         return (
@@ -542,7 +542,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
       releases[0]();
       await vi.waitFor(() =>
         expect(report).toHaveBeenCalledWith(
-          '[Aster component cleanup error]',
+          '[Blokd component cleanup error]',
           expect.objectContaining({ message: 'final one' }),
         ),
       );
@@ -553,7 +553,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
       releases[1]();
       await vi.waitFor(() =>
         expect(report).toHaveBeenCalledWith(
-          '[Aster component cleanup error]',
+          '[Blokd component cleanup error]',
           expect.objectContaining({ message: 'final two' }),
         ),
       );
@@ -616,13 +616,13 @@ describe('Aster Real-Browser DOM Runtime', () => {
     `);
     const uninstall = installRevival(runtime);
     try {
-      root.dataset.asterSrc = component + '#missing';
+      root.dataset.blokdSrc = component + '#missing';
       const failure = new Promise((resolve) =>
-        root.addEventListener('aster:revival-error', resolve, { once: true }),
+        root.addEventListener('blokd:revival-error', resolve, { once: true }),
       );
       root.click();
       await failure;
-      root.dataset.asterSrc = component;
+      root.dataset.blokdSrc = component;
       for (const detail of [1, 2])
         root.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
       await vi.waitFor(() => expect(root.dataset.order).toBe('12'));
@@ -769,13 +769,13 @@ describe('Aster Real-Browser DOM Runtime', () => {
     expect(out.getAttribute('aria-expanded')).toBe('false');
     expect(out.style.getPropertyValue('--accent')).toBe('#0071e3');
 
-    input.value = '@fierst/aster';
+    input.value = '@fierst/blokd';
     input.dispatchEvent(new Event('input'));
     chk.checked = true;
     chk.dispatchEvent(new Event('change'));
     await flush();
 
-    expect(out.textContent).toBe('@fierst/aster');
+    expect(out.textContent).toBe('@fierst/blokd');
     expect(out.getAttribute('data-len')).toBe('13');
     expect(out.getAttribute('aria-expanded')).toBe('true');
     expect(out.classList.contains('active')).toBe(true);
@@ -1006,7 +1006,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
       }
     }
 
-    defineElement('aster-test-widget', Widget, {
+    defineElement('blokd-test-widget', Widget, {
       props: { start: 'number', label: 'string' },
       shadow: true,
       styles: css`
@@ -1016,8 +1016,8 @@ describe('Aster Real-Browser DOM Runtime', () => {
       `,
     });
 
-    root.innerHTML = '<aster-test-widget start="10" label="Score"></aster-test-widget>';
-    const el = root.querySelector('aster-test-widget') as any;
+    root.innerHTML = '<blokd-test-widget start="10" label="Score"></blokd-test-widget>';
+    const el = root.querySelector('blokd-test-widget') as any;
     const btn = el.shadowRoot.querySelector('button') as HTMLButtonElement;
 
     expect(btn.textContent).toBe('Score: 10');
@@ -1055,13 +1055,13 @@ describe('Aster Real-Browser DOM Runtime', () => {
         );
       }
     }
-    (SsrIsland as any).__asterSrc = '/src/SsrIsland.tsx#SsrIsland';
+    (SsrIsland as any).__blokdSrc = '/src/SsrIsland.tsx#SsrIsland';
 
-    // 1. Render real SSR HTML with revive: true (includes <!--aster-s:N-->...<!--aster:N--> anchors & merged class/var)
+    // 1. Render real SSR HTML with revive: true (includes <!--blokd-s:N-->...<!--blokd:N--> anchors & merged class/var)
     const ssrHtml = renderToString(<SsrIsland start={10} />, { revive: true });
     root.innerHTML = ssrHtml;
 
-    const islandEl = root.querySelector('aster-island') as Element;
+    const islandEl = root.querySelector('blokd-island') as Element;
     const preReviveBox = islandEl.querySelector('.island-box') as HTMLElement;
     const preReviveInput = islandEl.querySelector('#revive-input') as HTMLInputElement;
     const preReviveBtn = islandEl.querySelector('#revive-btn') as HTMLButtonElement;
@@ -1091,11 +1091,11 @@ describe('Aster Real-Browser DOM Runtime', () => {
     expect(preReviveBtn.classList.contains('hot')).toBe(true);
   });
 
-  it('hot-swaps a mounted component in-place via __asterHmrAccept without unmounting siblings', async () => {
+  it('hot-swaps a mounted component in-place via __blokdHmrAccept without unmounting siblings', async () => {
     function* Target() {
       for (;;) yield <span id="hmr-target">v1</span>;
     }
-    (Target as any).__asterSrc = '/src/Target.tsx#Target';
+    (Target as any).__blokdSrc = '/src/Target.tsx#Target';
 
     function* Sibling() {
       let clicks = 0;
@@ -1127,7 +1127,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
     function* TargetV2() {
       for (;;) yield <span id="hmr-target">v2-hot</span>;
     }
-    __asterHmrAccept('/src/Target.tsx', { Target: TargetV2 });
+    __blokdHmrAccept('/src/Target.tsx', { Target: TargetV2 });
 
     expect(root.querySelector('#hmr-target')?.textContent).toBe('v2-hot');
     // Sibling state & DOM node survived untouched!
@@ -1169,7 +1169,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
     root.appendChild(frag);
 
     expect(root.querySelector('.loaded')?.textContent).toBe('Streamed Ready!');
-    expect(root.querySelector('aster-b')).toBeNull();
+    expect(root.querySelector('blokd-b')).toBeNull();
     expect(root.querySelector('template')).toBeNull();
   });
 
@@ -1251,7 +1251,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
     }
   });
 
-  it('hydrates Astro SSR islands in-place via @fierst/aster/astro/client, preserves input & slots, and cleans up on astro:unmount', async () => {
+  it('hydrates Astro SSR islands in-place via @fierst/blokd/astro/client, preserves input & slots, and cleans up on astro:unmount', async () => {
     let cleaned = false;
 
     function* AstroCounter(props: { start: number; children?: any }, ctx: Ctx) {
@@ -1274,7 +1274,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
       }
     }
 
-    // 1. Server render via @fierst/aster/astro/server with hydrate: 'visible'
+    // 1. Server render via @fierst/blokd/astro/server with hydrate: 'visible'
     const ssr = await astroServer.renderToStaticMarkup(
       AstroCounter,
       { start: 5 },
@@ -1297,8 +1297,8 @@ describe('Aster Real-Browser DOM Runtime', () => {
     // Simulate user typing before Astro hydrates on client:visible
     preInput.value = 'pre-hydrate';
 
-    // 2. Hydrate via @fierst/aster/astro/client
-    await hydrateAster(island)(
+    // 2. Hydrate via @fierst/blokd/astro/client
+    await hydrateBlokd(island)(
       AstroCounter,
       { start: 5 },
       { default: '<em class="slotted">From Astro</em>' },
@@ -1323,7 +1323,7 @@ describe('Aster Real-Browser DOM Runtime', () => {
     // 4. Verify client:only mounts cleanly into an empty island
     const onlyIsland = document.createElement('astro-island');
     root.appendChild(onlyIsland);
-    await hydrateAster(onlyIsland)(AstroCounter, { start: 1 }, {}, { client: 'only' });
+    await hydrateBlokd(onlyIsland)(AstroCounter, { start: 1 }, {}, { client: 'only' });
     expect(onlyIsland.querySelector('#astro-inc')?.textContent).toBe('Astro: 1 ()');
     onlyIsland.dispatchEvent(new Event('astro:unmount'));
   });

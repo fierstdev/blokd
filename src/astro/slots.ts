@@ -1,5 +1,5 @@
-// Aster Astro Renderer — Shared Slot Bridge
-// Wraps Astro's pre-rendered HTML slot strings into Aster static SlotViews
+// Blokd Astro Renderer — Shared Slot Bridge
+// Wraps Astro's pre-rendered HTML slot strings into Blokd static SlotViews
 // (`<astro-slot>` / `<astro-slot name="...">`) so SSR never double-escapes Astro HTML
 // and client hydration preserves slotted markup cleanly.
 

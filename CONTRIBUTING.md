@@ -1,12 +1,12 @@
-# Contributing to Aster
+# Contributing to Blokd
 
-Thank you for helping build Aster! Prefer native browser standards and keep application runtimes free of framework dependencies.
+Thank you for helping build Blokd! Prefer native browser standards and keep application runtimes free of framework dependencies.
 
 ---
 
 ## Local Development Setup
 
-Aster uses **Vite+ (`vp`)** for formatting, linting, type checking, bundling, packaging, and testing:
+Blokd uses **Vite+ (`vp`)** for formatting, linting, type checking, bundling, packaging, and testing:
 
 ```bash
 # Install Vite+ if you don't have it yet
@@ -27,7 +27,7 @@ vp test                  # Run both Node unit tests and headless Chromium Browse
 vp test --project=node   # Fast Node-only unit & SSR suite
 vp test --project=browser # Playwright Chromium DOM suite
 vp pack                  # Build publishable ESM + .d.mts into dist/
-vp build                 # Build playground + aster-manifest.json
+vp build                 # Build playground + blokd-manifest.json
 ```
 
 ---
@@ -36,12 +36,12 @@ vp build                 # Build playground + aster-manifest.json
 
 - `src/runtime.ts` — Core generator runner (`function*` / `async function*`), slot patching, LIS keyed lists, `signal()`, Context, `<ErrorBoundary>`, `defineElement()`, `css`/`scope`, HMR registry.
 - `src/compiler-oxc.ts` parses build-time JSX and TSX. The learning editor uses Meriyah for JavaScript and JSX. Both parsers feed `src/compiler-ast.ts` and the slot emitter in `src/compiler.ts`. `src/compiler-map.ts` maps emitted expressions back to the input.
-- `src/vite.ts` — Vite+ / Rolldown plugin (`oxc: { jsx: 'preserve' }`, HMR, production `aster-manifest.json`).
+- `src/vite.ts` — Vite+ / Rolldown plugin (`oxc: { jsx: 'preserve' }`, HMR, production `blokd-manifest.json`).
 - `src/ssr.ts` — Sync, async (`renderToStringAsync`), and out-of-order streaming (`renderToStream`) SSR.
 - `src/revive.ts` — Event-Delegated Lazy Revival client loader.
 - `src/router.ts` — Browser-native Navigation API + `URLPattern` + View Transitions router.
-- `src/astro/` — Zero-dependency Astro integration (`@fierst/aster/astro`, `/server`, `/client`).
-- `bin/create.mjs` & `template/` — Zero-dependency project scaffolder (`vp dlx @fierst/aster`).
+- `src/astro/` — Zero-dependency Astro integration (`@fierst/blokd/astro`, `/server`, `/client`).
+- `bin/create.mjs` & `template/` — Zero-dependency project scaffolder (`vp dlx @fierst/blokd`).
 - `playground/` — Public site & interactive `/learn` tutorial studio.
 - `tests/` — Vitest Node unit suites and `tests/browser/` real-Chromium DOM suite.
 

@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Aster Documentation & /learn Studio
-    url: https://aster.fierst.dev
+  - name: Blokd Documentation & /learn Studio
+    url: https://blokd.dev
     about: Read guides, ADRs, and interactive lessons before opening an issue.

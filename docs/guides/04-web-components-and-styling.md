@@ -1,13 +1,13 @@
 # 04. Unified Web Components & Native Styling
 
-Aster eliminates the split between "framework component" and "Web Component." You write **one** `function*` component and register it with `defineElement()` whenever you want to expose it as a standard HTML Custom Element.
+Blokd eliminates the split between "framework component" and "Web Component." You write **one** `function*` component and register it with `defineElement()` whenever you want to expose it as a standard HTML Custom Element.
 
 ---
 
 ## 1. Write Once, Mount Anywhere
 
 ```tsx
-import { defineElement, css, type Ctx } from '@fierst/aster';
+import { defineElement, css, type Ctx } from '@fierst/blokd';
 
 export function* Counter(
   props: { start?: number; label?: string },
@@ -23,7 +23,7 @@ export function* Counter(
   }
 }
 
-defineElement('aster-counter', Counter, {
+defineElement('blokd-counter', Counter, {
   props: { start: 'number', label: 'string' },
   shadow: true,
   styles: css`
@@ -44,7 +44,7 @@ defineElement('aster-counter', Counter, {
 - **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`.
 - **JS Property Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML both push fresh props into `for (props of ctx)`.
 - **Automatic Cleanup:** `disconnectedCallback()` calls `gen.return()` and aborts `ctx.signal`, executing your component's `try / finally` block cleanly.
-- **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<aster-counter>` simultaneously.
+- **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
 ---
 
@@ -52,7 +52,7 @@ defineElement('aster-counter', Counter, {
 
 - **Light DOM (`scope`):** Ideal for app-level UI where global typography and CSS custom properties (`--surface`, `--text`) should cascade naturally while preventing component classes from leaking out.
   ```tsx
-  import { scope } from '@fierst/aster';
+  import { scope } from '@fierst/blokd';
 
   const cardClass = scope`
     :scope { padding: 1.25rem; border-radius: 14px; border: 1px solid var(--border); }

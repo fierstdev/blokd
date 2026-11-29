@@ -29,7 +29,7 @@ export async function checkEditor(page, origin, documents, manifest) {
         await page.getByText(message, { exact: true }).waitFor();
         assert.equal(await field.inputValue(), 'Grace');
       }
-      assert.equal(await page.evaluate(() => localStorage.getItem('aster-profile-name')), 'Grace');
+      assert.equal(await page.evaluate(() => localStorage.getItem('blokd-profile-name')), 'Grace');
       await field.press('Enter');
       await dialog.waitFor();
       await page.goto('about:blank');

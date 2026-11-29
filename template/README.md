@@ -19,5 +19,5 @@ and can edit them directly. The starter loads the theme stylesheet automatically
 Run `vp check` to check formatting, lint, and types. Run `vp build` to write the
 production site to `dist/`, then `vp preview` to try that build locally.
 
-Explore the [interactive lessons](https://aster.fierst.dev/learn) and
-[Aster guides](https://github.com/fierstdev/aster/tree/main/docs/guides).
+Explore the [interactive lessons](https://blokd.dev/learn) and
+[Blokd guides](https://github.com/fierstdev/blokd/tree/main/docs/guides).

@@ -1,11 +1,11 @@
-// Aster Core Runtime — Generator Components (function* / async function*) + Slot-Compiled Templates
+// Blokd Core Runtime — Generator Components (function* / async function*) + Slot-Compiled Templates
 // Zero VDOM, zero () on local state, native yield* UI flows, automatic parent callback refresh,
 // keyed .map() reconciliation, minimal signal(), tree-scoped Context, ErrorBoundary, HMR hot-swap,
 // context-aware table/SVG templates, in-place SSR claim(), and unified Web Components.
 
 import { routeContext } from './route-context.ts';
-export const SLOT: unique symbol = Symbol.for('aster.slot') as any;
-export const COMP: unique symbol = Symbol.for('aster.comp') as any;
+export const SLOT: unique symbol = Symbol.for('blokd.slot') as any;
+export const COMP: unique symbol = Symbol.for('blokd.comp') as any;
 
 // Statically folded to `false` by Vite+ / Rolldown in production builds,
 // while safely short-circuiting to `false` in zero-build browser ESM.
@@ -138,13 +138,13 @@ function getContextMap(): Record<symbol, any> | null {
 }
 
 export function createContext<T>(defaultValue: T): Context<T> {
-  return { id: Symbol('aster.ctx'), defaultValue };
+  return { id: Symbol('blokd.ctx'), defaultValue };
 }
 
 export function provide<T>(context: Context<T>, value: T): void {
   const ctxMap = getContextMap();
   if (!ctxMap) {
-    throw new Error('[Aster] provide() must be called inside a component render.');
+    throw new Error('[Blokd] provide() must be called inside a component render.');
   }
   ctxMap[context.id] = value;
 }
@@ -198,7 +198,7 @@ export function _comp<P>(
   key?: unknown,
   src?: string,
 ): CompView<P> {
-  const resolvedSrc = src ?? (fn as any)?.__asterSrc;
+  const resolvedSrc = src ?? (fn as any)?.__blokdSrc;
   const node: any = { [COMP]: fn, p: props };
   if (key !== undefined) node.k = key;
   if (resolvedSrc !== undefined) node.src = resolvedSrc;
@@ -297,7 +297,7 @@ function pathToNode(root: Node, path: readonly number[]): Node {
 
 /**
  * Resolve a precomputed template integer `path` inside live SSR DOM that contains
- * `<!--aster-s:N-->...<!--aster:N-->` dynamic range markers. Skips dynamic slot interiors
+ * `<!--blokd-s:N-->...<!--blokd:N-->` dynamic range markers. Skips dynamic slot interiors
  * so logical child indices match the compiled `<template>` 1-to-1.
  */
 function claimPathToNode(
@@ -313,14 +313,14 @@ function claimPathToNode(
     let matched: Node | null = null;
 
     while (c) {
-      if (c.nodeType === 8 && (c as Comment).data.startsWith('aster-s:')) {
+      if (c.nodeType === 8 && (c as Comment).data.startsWith('blokd-s:')) {
         let depth = 1;
         c = c.nextSibling;
         while (c && depth > 0) {
           if (c.nodeType === 8) {
             const d = (c as Comment).data;
-            if (d.startsWith('aster-s:')) depth++;
-            else if (d.startsWith('aster:')) depth--;
+            if (d.startsWith('blokd-s:')) depth++;
+            else if (d.startsWith('blokd:')) depth--;
           }
           if (depth === 0) break;
           c = c.nextSibling;
@@ -348,8 +348,8 @@ function findSsrSlotStart(anchor: Node): Comment | null {
   while (cur) {
     if (cur.nodeType === 8) {
       const d = (cur as Comment).data;
-      if (d.startsWith('aster:')) depth++;
-      else if (d.startsWith('aster-s:')) {
+      if (d.startsWith('blokd:')) depth++;
+      else if (d.startsWith('blokd-s:')) {
         depth--;
         if (depth === 0) return cur as Comment;
       }
@@ -409,12 +409,12 @@ export function html(strings: TemplateStringsArray, ...values: any[]): SlotView 
               quote = '';
               stripQ = m[2];
             }
-            markup += chunk.slice(0, chunk.length - m[0].length) + `data-aster-a${i}=""`;
+            markup += chunk.slice(0, chunk.length - m[0].length) + `data-blokd-a${i}=""`;
             slots.push({ kind: 'attr', name: m[1], idx: i });
             continue;
           }
         }
-        markup += chunk + `<!--aster:${i}-->`;
+        markup += chunk + `<!--blokd:${i}-->`;
         slots.push({ kind: 'node', idx: i });
       } else {
         markup += chunk;
@@ -448,14 +448,14 @@ export function html(strings: TemplateStringsArray, ...values: any[]): SlotView 
         const el = node as Element;
         for (const s of slots) {
           if (s.kind === 'attr') {
-            const marker = `data-aster-a${s.idx}`;
+            const marker = `data-blokd-a${s.idx}`;
             if (el.hasAttribute(marker)) {
               bindings[s.idx] = { kind: 'attr', name: s.name!, path: getPath(frag, el) };
               cleanup.push([el, marker]);
             }
           }
         }
-      } else if (node.nodeType === 8 && (node as Comment).data.startsWith('aster:')) {
+      } else if (node.nodeType === 8 && (node as Comment).data.startsWith('blokd:')) {
         const idx = Number((node as Comment).data.slice(6));
         bindings[idx] = { kind: 'node', path: getPath(frag, node) };
       }
@@ -487,7 +487,7 @@ export function css(strings: TemplateStringsArray, ...values: any[]): CSSStyleSh
 }
 
 export function scope(strings: TemplateStringsArray, ...values: any[]): string {
-  const id = `aster-s${++scopeSeq}`;
+  const id = `blokd-s${++scopeSeq}`;
   const raw = strings.reduce((acc, s, i) => acc + s + (i < values.length ? values[i] : ''), '');
   if (typeof document !== 'undefined' && 'adoptedStyleSheets' in document) {
     const sheet = new CSSStyleSheet();
@@ -552,7 +552,7 @@ function invokeHandler<T>(owner: Owner | null, name: string, fn: (value: T) => u
   const report = (error: unknown) => {
     if (signal?.aborted) return;
     if (owner?.onError) owner.onError(error);
-    else console.error(`[Aster ${name} handler error]`, error);
+    else console.error(`[Blokd ${name} handler error]`, error);
   };
   try {
     const result = fn(value);
@@ -776,13 +776,13 @@ function mountSlot(
   let claiming = Boolean(claimTarget);
 
   if (claimTarget) {
-    // Resolve every binding against live SSR DOM skipping <!--aster-s:N-->...<!--aster:N--> interiors
+    // Resolve every binding against live SSR DOM skipping <!--blokd-s:N-->...<!--blokd:N--> interiors
     const resolved: (Node | null)[] = compiled.bindings.map((b) =>
       claimPathToNode(claimTarget.parent, b.path, claimTarget.start),
     );
     const missing = resolved.findIndex((node, index) =>
       compiled.bindings[index].kind === 'node'
-        ? node?.nodeType !== 8 || (node as Comment).data !== 'aster:' + index
+        ? node?.nodeType !== 8 || (node as Comment).data !== 'blokd:' + index
         : node?.nodeType !== 1,
     );
 
@@ -803,11 +803,11 @@ function mountSlot(
       // Graceful SSR mismatch fallback: clear claimed range and mount fresh
       if (__DEV__) {
         const island = (parent instanceof Element ? parent : parent.parentElement)?.closest(
-          '[data-aster-src]',
+          '[data-blokd-src]',
         );
         const binding = compiled.bindings[missing];
         console.warn(
-          `[Aster] Claim mismatch in ${island?.getAttribute('data-aster-src') ?? 'SSR root'}: slot ${missing} (${binding.kind}) at DOM path [${binding.path.join(', ')}] did not match. Remounting this range.`,
+          `[Blokd] Claim mismatch in ${island?.getAttribute('data-blokd-src') ?? 'SSR root'}: slot ${missing} (${binding.kind}) at DOM path [${binding.path.join(', ')}] did not match. Remounting this range.`,
         );
       }
       claiming = false;
@@ -853,8 +853,8 @@ function mountSlot(
     const attrs = Array.from(template.attributes, (attr) => ({
       name: attr.name,
       value: attr.value,
-      index: /^data-aster-a\d+$/.test(attr.name)
-        ? Number(attr.name.slice('data-aster-a'.length))
+      index: /^data-blokd-a\d+$/.test(attr.name)
+        ? Number(attr.name.slice('data-blokd-a'.length))
         : -1,
     }));
     if (!attrs.some((attr) => attr.index === i)) continue;
@@ -990,7 +990,7 @@ function patchNodeSlot(anchor: Node, next: any, state: any, owner: Owner | null,
   // 2. Child Component (function / function* / async function*)
   if (next && typeof next === 'object' && next[COMP]) {
     const childProps = wrapChildProps(next.p, owner);
-    const nextErr = childProps?.__asterOnError ?? owner?.onError;
+    const nextErr = childProps?.__blokdOnError ?? owner?.onError;
     if (state.child && state.child.fn === next[COMP] && Object.is(state.child.key, next.k)) {
       state.child.update(childProps);
       return;
@@ -1018,7 +1018,7 @@ function patchNodeSlot(anchor: Node, next: any, state: any, owner: Owner | null,
       const ends: Comment[] = [];
       let cursor: Node | null = anchor.previousSibling;
       for (let i = next.length - 1; i >= 0 && cursor?.nodeType === 8; i--) {
-        if ((cursor as Comment).data !== 'aster:' + i) break;
+        if ((cursor as Comment).data !== 'blokd:' + i) break;
         ends.push(cursor as Comment);
         cursor = findSsrSlotStart(cursor)?.previousSibling ?? null;
       }
@@ -1197,7 +1197,7 @@ function patchArray(anchor: Node, items: readonly any[], state: any, owner: Owne
     if (seenKeys.has(k)) {
       if (__DEV__) {
         console.warn(
-          `[Aster] Duplicate key "${String(k)}" detected in list. Ensure every item has a unique key.`,
+          `[Blokd] Duplicate key "${String(k)}" detected in list. Ensure every item has a unique key.`,
         );
       }
       k = Symbol(`dup:${String(k)}:${i}`);
@@ -1324,7 +1324,7 @@ function registerHmr(id: string | undefined, handle: HmrHandle): (() => void) | 
   };
 }
 
-export function __asterHmrAccept(moduleUrl: string, nextMod: Record<string, any>) {
+export function __blokdHmrAccept(moduleUrl: string, nextMod: Record<string, any>) {
   if (!__DEV__ || !hmrRegistry) return;
   const prefix = `${moduleUrl}#`;
   for (const [id, handles] of [...hmrRegistry.entries()]) {
@@ -1412,7 +1412,7 @@ export function mountComponent(
   }
 
   function reportCleanupError(error: unknown) {
-    console.error('[Aster component cleanup error]', error);
+    console.error('[Blokd component cleanup error]', error);
   }
   function runCleanup(cb: () => unknown) {
     try {
@@ -1471,7 +1471,7 @@ export function mountComponent(
         target.parent,
         target.end,
         target,
-        view.p?.__asterOnError ?? onError,
+        view.p?.__blokdOnError ?? onError,
         view.k,
         localContext,
       );
@@ -1483,8 +1483,8 @@ export function mountComponent(
       claimRange = undefined;
       const first = target.start ? target.start.nextSibling : target.parent.firstChild;
       target.parent.insertBefore(start, first);
-      target.parent.insertBefore(document.createComment('aster-s:root'), first);
-      end.data = 'aster:root';
+      target.parent.insertBefore(document.createComment('blokd-s:root'), first);
+      end.data = 'blokd:root';
       target.parent.insertBefore(end, target.end);
       patchNodeSlot(end, view, slotState, owner, true);
       end.data = '';
@@ -1529,7 +1529,7 @@ export function mountComponent(
     const report = (error: unknown) => {
       if (signal.aborted) return;
       if (onError) onError(error);
-      else console.error('[Aster afterRender error]', error);
+      else console.error('[Blokd afterRender error]', error);
     };
     try {
       for (const callback of batch) {
@@ -1574,7 +1574,7 @@ export function mountComponent(
           const out = gen.next(currentProps);
           if (__DEV__ && out.done && out.value !== undefined && out.value !== null) {
             console.warn(
-              `[Aster] Generator component "${activeFn.name || 'anonymous'}" returned on its first render. ` +
+              `[Blokd] Generator component "${activeFn.name || 'anonymous'}" returned on its first render. ` +
                 `Wrap your yield in \`for (props of ctx) { yield ... }\` or \`for (;;) { yield ... }\` so it stays reactive.`,
             );
           }
@@ -1621,7 +1621,7 @@ export function mountComponent(
       if (onError) {
         onError(err);
       } else {
-        console.error('[Aster async generator error]', err);
+        console.error('[Blokd async generator error]', err);
       }
     }
   }
@@ -1656,7 +1656,7 @@ export function mountComponent(
   let unregisterHmr: (() => void) | null = null;
   if (__DEV__) {
     const hmrId: string | undefined =
-      (activeFn as any)?.__asterHmrId ?? (activeFn as any)?.__asterSrc;
+      (activeFn as any)?.__blokdHmrId ?? (activeFn as any)?.__blokdSrc;
     unregisterHmr = registerHmr(hmrId, {
       replace(nextFn: ComponentFn) {
         if (disposed) return;
@@ -1711,7 +1711,7 @@ export function mountComponent(
 
 export function render(view: View, container: Element): () => void {
   container.textContent = '';
-  const anchor = document.createComment('aster-root');
+  const anchor = document.createComment('blokd-root');
   container.appendChild(anchor);
   const state = {};
   patchNodeSlot(anchor, view, state, null);
@@ -1723,7 +1723,7 @@ export function render(view: View, container: Element): () => void {
 
 // Claim an existing SSR element in-place (used by revive.ts)
 export function claim(fn: ComponentFn, props: any, rootEl: Element): ComponentHandle {
-  const route = rootEl.getAttribute('data-aster-route');
+  const route = rootEl.getAttribute('data-blokd-route');
   const context = route ? { [routeContext.id]: JSON.parse(route) } : null;
   return mountComponent(
     fn,
@@ -1773,13 +1773,13 @@ export function* ErrorBoundary(
     }
     yield _comp(
       BoundaryInner,
-      { children: props.children, __asterOnError: handleChildError },
+      { children: props.children, __blokdOnError: handleChildError },
       epoch,
     );
   }
 }
 
-function BoundaryInner(props: { children?: View; __asterOnError?: (err: unknown) => void }): View {
+function BoundaryInner(props: { children?: View; __blokdOnError?: (err: unknown) => void }): View {
   return props.children ?? null;
 }
 
@@ -1815,8 +1815,8 @@ export function defineElement<P = any>(
 ): CustomElementConstructor {
   const existing = customElements.get(tagName) as any;
   if (existing) {
-    if (typeof existing._asterHotUpdate === 'function') {
-      existing._asterHotUpdate(Component, options);
+    if (typeof existing._blokdHotUpdate === 'function') {
+      existing._blokdHotUpdate(Component, options);
     }
     return existing;
   }
@@ -1829,9 +1829,9 @@ export function defineElement<P = any>(
   let activeStyles = options.styles;
   const instances = new Set<any>();
 
-  class AsterCustomElement extends HTMLElement {
+  class BlokdCustomElement extends HTMLElement {
     static observedAttributes = propNames;
-    static _asterHotUpdate(nextComp: ComponentFn<any>, nextOpts: DefineElementOptions) {
+    static _blokdHotUpdate(nextComp: ComponentFn<any>, nextOpts: DefineElementOptions) {
       activeComp = nextComp;
       activeStyles = nextOpts.styles;
       for (const el of instances) {
@@ -1882,7 +1882,7 @@ export function defineElement<P = any>(
   }
 
   for (const name of propNames) {
-    Object.defineProperty(AsterCustomElement.prototype, name, {
+    Object.defineProperty(BlokdCustomElement.prototype, name, {
       get() {
         return this._props[name];
       },
@@ -1893,6 +1893,6 @@ export function defineElement<P = any>(
     });
   }
 
-  customElements.define(tagName, AsterCustomElement);
-  return AsterCustomElement;
+  customElements.define(tagName, BlokdCustomElement);
+  return BlokdCustomElement;
 }

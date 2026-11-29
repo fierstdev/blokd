@@ -1,6 +1,6 @@
-# Aster API reference
+# Blokd API reference
 
-The package is ESM. Import browser APIs from `@fierst/aster`, server rendering from `@fierst/aster/ssr`, and build integrations in configuration files. The package requires Node 20.19 or later. Contributors use the Node version in `.node-version`.
+The package is ESM. Import browser APIs from `@fierst/blokd`, server rendering from `@fierst/blokd/ssr`, and build integrations in configuration files. The package requires Node 20.19 or later. Contributors use the Node version in `.node-version`.
 
 ## Components and DOM ownership
 
@@ -31,18 +31,18 @@ A synchronous generator retains local variables between yields. Read incoming pr
 Use the `html` tag in JavaScript modules for fixed markup with dynamic children or whole attribute values. Each template site caches its structure. For two-way binding in tagged HTML, pass a signal or an explicit getter/setter pair. For example, this browser module mounts and disposes a small form.
 
 ```js
-import { html, render, signal } from '@fierst/aster';
+import { html, render, signal } from '@fierst/blokd';
 
 const name = signal('');
 const dispose = render(html`<input aria-label="Name" bind:value=${name} />`, document.body);
 // When the host removes this form, call dispose().
 ```
 
-The `@fierst/aster/jsx-runtime` and `@fierst/aster/jsx-dev-runtime` entries expose `jsx`, `jsxs`, `jsxDEV`, `Fragment`, the TypeScript `JSX` namespace and the three slot helpers. Automatic JSX uses cached runtime templates. Use the Vite plugin for binding transforms, source maps, HMR and island metadata.
+The `@fierst/blokd/jsx-runtime` and `@fierst/blokd/jsx-dev-runtime` entries expose `jsx`, `jsxs`, `jsxDEV`, `Fragment`, the TypeScript `JSX` namespace and the three slot helpers. Automatic JSX uses cached runtime templates. Use the Vite plugin for binding transforms, source maps, HMR and island metadata.
 
 ### Compiler and adapter vocabulary
 
-`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, and `__asterHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
+`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, and `__blokdHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
 
 ## Custom elements and styles
 
@@ -52,15 +52,15 @@ The default mount is light DOM. Use shadow: true or 'open' for an open shadow ro
 
 ## Router
 
-`@fierst/aster/router` exports Router, navigate, matchRoute, useLocation, useParams, useSearchParams and the RouteDef and RouteMatch types. Declare routes in priority order. A RouteDef has path and component. A match contains route, decoded params, pathname and search (URLSearchParams). matchRoute(routes, url) returns the first match or null. Literal segments, :name and * work with both matchers. Wildcard captures use numeric names in the fallback.
+`@fierst/blokd/router` exports Router, navigate, matchRoute, useLocation, useParams, useSearchParams and the RouteDef and RouteMatch types. Declare routes in priority order. A RouteDef has path and component. A match contains route, decoded params, pathname and search (URLSearchParams). matchRoute(routes, url) returns the first match or null. Literal segments, :name and * work with both matchers. Wildcard captures use numeric names in the fallback.
 
 Router passes {params, pathname, search} to the matched component. Its optional fallback receives {pathname} on a miss. Without a fallback the router renders empty content. Supply url for a controlled location, including the query string during SSR. Omit it in a client router that follows browser navigation. useLocation() reads the current URL, useParams<T>() reads the captures, and useSearchParams() parses the query.
 
-Use ordinary links for navigation. Set transitions={false} on Router to disable its view transitions. navigate(to, {replace, transition}) uses browser navigation when available, otherwise History API and the supplied transition setting. With the History fallback Aster intercepts unmodified primary clicks on root-relative links, skips download, target and data-aster-reload links, and listens for popstate. Configure your host to serve direct route requests as well.
+Use ordinary links for navigation. Set transitions={false} on Router to disable its view transitions. navigate(to, {replace, transition}) uses browser navigation when available, otherwise History API and the supplied transition setting. With the History fallback Blokd intercepts unmodified primary clicks on root-relative links, skips download, target and data-blokd-reload links, and listens for popstate. Configure your host to serve direct route requests as well.
 
 ## Server output and activation
 
-| Import from @fierst/aster/ssr                | Result                                                                                                                                                                                                |
+| Import from @fierst/blokd/ssr                | Result                                                                                                                                                                                                |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | renderToString(view, opts?)                  | HTML fragment. Synchronous generators render their first step. Async generators produce empty content in this mode.                                                                                   |
 | renderToStringAsync(view, opts?)             | Promise of a fragment. Consumes finite async generators and renders their final view.                                                                                                                 |
@@ -70,15 +70,15 @@ Use ordinary links for navigation. Set transitions={false} on Router to disable 
 | streamResponse(view, opts?, status = 200)    | Fetch Response backed by the document stream.                                                                                                                                                         |
 | resolveIslandSrc(src, manifest?, base = '/') | Resolve a source path through a RevivalManifest, preserving its #export. Accepts a filename or {file} entry. Relative targets use base. Missing entries keep the original URL.                        |
 
-Fragment SSROptions are revive (opt in), manifest and base. DocumentOptions supports those and defaults revive to true, lang to 'en', and title to 'Aster'. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use {revive: false}. Streaming swaps still use scripts to display deferred content.
+Fragment SSROptions are revive (opt in), manifest and base. DocumentOptions supports those and defaults revive to true, lang to 'en', and title to 'Blokd'. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use {revive: false}. Streaming swaps still use scripts to display deferred content.
 
 Island props support null, undefined, strings, booleans, finite numbers, arrays, plain objects, valid dates, URLSearchParams, templates, client component views and exported client callbacks. These values and module references are visible to the browser. For a captured callback, export the owning component so the browser can recreate the closure. The encoder reports a path when a value is cyclic, a server-only closure, or an unsupported instance.
 
-`installRevival(runtimeUrl?)` from `@fierst/aster/revive` installs delegated listeners in the browser and returns a function to abort those listeners. Install once per document. Pointer entry and focus preload a module. Keydown, click, input, change and submit activate the closest dormant island, claim its DOM, then replay the interaction. To activate at startup, mark the island wrapper itself with data-aster-eager. Removed activated islands are disposed. A failed import/claim dispatches a bubbling aster:revival-error with the error in event.detail. A later interaction can retry.
+`installRevival(runtimeUrl?)` from `@fierst/blokd/revive` installs delegated listeners in the browser and returns a function to abort those listeners. Install once per document. Pointer entry and focus preload a module. Keydown, click, input, change and submit activate the closest dormant island, claim its DOM, then replay the interaction. To activate at startup, mark the island wrapper itself with data-blokd-eager. Removed activated islands are disposed. A failed import/claim dispatches a bubbling blokd:revival-error with the error in event.detail. A later interaction can retry.
 
 ## Vite configuration and production builds
 
-`@fierst/aster/vite` exports default and named aster(options?) plus AsterPluginOptions and FilterPattern. Include defaults to ['.tsx', '.jsx'], exclude to [], runtimeImport to '@fierst/aster', manifestFile to 'aster-manifest.json'. Use the option names `include`, `exclude`, `runtimeImport`, and `manifestFile`. Each filter accepts strings or regular expressions in an array. A leading dot denotes an extension suffix, wildcard patterns match paths, and other strings match substrings. Excludes take precedence.
+`@fierst/blokd/vite` exports default and named blokd(options?) plus BlokdPluginOptions and FilterPattern. Include defaults to ['.tsx', '.jsx'], exclude to [], runtimeImport to '@fierst/blokd', manifestFile to 'blokd-manifest.json'. Use the option names `include`, `exclude`, `runtimeImport`, and `manifestFile`. Each filter accepts strings or regular expressions in an array. A leading dot denotes an extension suffix, wildcard patterns match paths, and other strings match substrings. Excludes take precedence.
 
 The pre-transform parses with Oxc, emits hoisted templates and source mappings, then lets Vite strip TypeScript. Client builds preserve reached client exports and emit the manifest, runtime and revival entry chunks. Include every island module in the client build graph. Deploy the client assets at the configured Vite base and give the server the manifest from that same build. An SSR-only build does not produce the client manifest.
 
@@ -90,5 +90,5 @@ The pre-transform parses with Oxc, emits hoisted templates and source mappings, 
 | Async child keeps reloading                              | Compare its props by identity. Move stable loader callbacks outside the parent render loop.                                                                                                                       |
 | Input moves to a different list item                     | Key rows by stable record IDs. Keep server and first client output compatible and preserve SSR markers.                                                                                                           |
 | Server content is missing or a streaming response stalls | Choose an async renderer and make the generator finite. Yield the loading view before slow work.                                                                                                                  |
-| First interaction does nothing in production             | Inspect data-aster-src, its export name, the two loader URLs, and the network response for each module. Check aster:revival-error and the deployment base.                                                        |
+| First interaction does nothing in production             | Inspect data-blokd-src, its export name, the two loader URLs, and the network response for each module. Check blokd:revival-error and the deployment base.                                                        |
 | A lesson runs locally but fails in the learning editor   | The editor accepts JavaScript/JSX, a component named App or a default export, and supported named imports from the core package. Use a scaffolded project for TypeScript, router, Astro, and third-party imports. |
