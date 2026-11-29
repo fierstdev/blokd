@@ -1,6 +1,6 @@
 {
   "name": "blokd",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Create a Blokd web framework project",
   "homepage": "https://blokd.dev",
   "license": "MIT",
@@ -12,8 +12,15 @@
   "bin": {
     "blokd": "./cli.mjs"
   },
+  "files": [
+    "cli.mjs",
+    "starter"
+  ],
   "type": "module",
-  "dependencies": {
+  "scripts": {
+    "prepack": "node prepare-starter.mjs"
+  },
+  "devDependencies": {
     "@fierst/blokd": "1.2.3"
   }
 }

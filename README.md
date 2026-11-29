@@ -15,7 +15,7 @@ Start with the [getting-started guide](./docs/guides/01-getting-started.md), bro
 
 ```bash
 # Scaffold a new project
-vp dlx @fierst/blokd my-app && cd my-app && vp install && vp dev
+npx blokd my-app && cd my-app && npm install && npm run dev
 
 # Or work inside this repo
 vp install
