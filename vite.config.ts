@@ -89,6 +89,9 @@ export default defineConfig({
   // Oxlint + TypeScript 7 type-aware checks (`vp check` / `vp lint`)
   lint: {
     ignorePatterns: ['dist/**', 'dist-site/**', 'template/**'],
+    rules: {
+      'require-yield': 'off',
+    },
     options: {
       typeAware: true,
       typeCheck: true,

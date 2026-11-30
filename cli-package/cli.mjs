@@ -27,14 +27,20 @@ try {
     console.log('Created ' + result.pkgName + ' in ' + result.targetDir);
     if (values.install) {
       console.log('Installing project dependencies with npm…');
-      const child = spawnSync(process.platform === 'win32' ? 'cmd.exe' : 'npm',
+      const child = spawnSync(
+        process.platform === 'win32' ? 'cmd.exe' : 'npm',
         process.platform === 'win32' ? ['/d', '/c', 'npm.cmd install'] : ['install'],
-        { cwd: result.targetDir, stdio: 'inherit' });
+        { cwd: result.targetDir, stdio: 'inherit' },
+      );
       if (child.status === 0) {
         console.log('From the project directory, run npm run dev.');
       } else {
         if (child.error) console.error(child.error.message);
-        console.error('Installation did not finish. Your project files are in ' + result.targetDir + '. Run npm install there to retry.');
+        console.error(
+          'Installation did not finish. Your project files are in ' +
+            result.targetDir +
+            '. Run npm install there to retry.',
+        );
         process.exitCode = child.status ?? 1;
       }
     } else {

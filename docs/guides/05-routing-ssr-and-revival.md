@@ -116,6 +116,28 @@ export default {
 
 For a nonce-based Content Security Policy, pass the response's nonce as `nonce` in the document options and include the matching nonce in the response's `script-src` header. Blokd applies it to its import map, module bootstrap, and deferred streaming swap scripts. The application supplies the policy header and generates a fresh nonce for each response.
 
+### Automatic Zero-JS Static Documents (`revive: 'auto'`)
+
+Pass `revive: 'auto'` to `renderDocument()`, `htmlResponse()`, `renderToStream()`, or `streamResponse()` when rendering mixed static and interactive pages. Blokd enables `<blokd-island>` markers for any exported stateful component that renders, and **completely omits the `<script type="module">` bootstrap** whenever the rendered body contains zero interactive islands—delivering pure 0-KB JS HTML for content pages automatically:
+
+```tsx
+return htmlResponse(<MarketingPage />, {
+  title: 'Pricing',
+  revive: 'auto', // Emits 0 <script> tags if no interactive islands rendered!
+  manifest,
+});
+```
+
+### Nested Route Boundaries (`__blokdBoundary`) & State Receipts
+
+Meta-frameworks and custom nested routers can mark layout slot components with `(Outlet as any).__blokdBoundary = true`:
+
+- **Independent Child Islands:** SSR resets `_inIsland = false` inside the boundary so child pages rendered inside a stateful layout island emit their own independent `<blokd-island>` tags and avoid serializing server-rendered `children` props onto the parent layout.
+- **Outer-to-Inner Context Inheritance:** On interaction, `installRevival()` activates ancestor islands from outermost to innermost and forwards `provide()` context across revived island boundaries automatically.
+- **Deduplicated State Receipts (`ReceiptCollector`):** Pass a custom `receipts` collector in `SSROptions` / `DocumentOptions` (paired with `_setReceiptResolver()` on the client) to deduplicate `STEP` checkpoint payloads into `<script type="application/json">` tables referenced by `data-blokd-rid`.
+
+> **Building a full-stack app?** Check out **`@fierst/c7t` ("Construct")**, the full-stack meta-framework built on Blokd, Hono, and Vite+ with `server()` RPCs, nested file-system layouts, hybrid SSG prerendering, sessions, and edge/Node/Vercel/Bun adapters.
+
 ---
 
 ## 3. Recovering Closed Generators with `<ErrorBoundary>`

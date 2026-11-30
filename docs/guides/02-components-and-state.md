@@ -62,6 +62,25 @@ export function* Counter(
 - **No `<Show>` or `<For>`:** Plain `if / else` and `items.map((item) => <Row key={item.id} ... />)` work natively.
 - **No manual `ctx.refresh()` for child callbacks:** Any `on*` function prop passed to a child component is automatically wrapped with the parent's microtask scheduler.
 
+### Concise Single-View Shorthand (`return () => <JSX />`)
+
+When a component runs setup once and renders a single reactive template for the rest of its life, you can **return a render closure** instead of writing `for (props of ctx) { yield ... }`. This works identically in `function`, `function*`, and `async function*` components:
+
+```tsx
+export function* Counter(props: { start?: number; label?: string }) {
+  let count = props.start ?? 0;
+
+  // `props` is a live read-through Proxy — `props.label` is always fresh when parents re-render!
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count} (2× = {count * 2})
+    </button>
+  );
+}
+```
+
+Use `for (props of ctx) { yield ... }` when your component branches across distinct lifecycle phases or delegates sub-flows with `yield*`, and use `return () => <JSX />` whenever setup + a single reactive view is cleaner. Both compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
+
 ---
 
 ## 3. Two-Way Form Bindings (`bind:*`)
@@ -116,7 +135,7 @@ export function* StepDisplay() {
 Use `async function*` to express loading states and sequential fetches as straight-line code. Every component receives `ctx.signal` (`AbortSignal`), which aborts immediately on unmount:
 
 ```tsx
-export async function* UserProfile(props: { id: string }, ctx: Ctx) {
+export async function* UserProfile(props: { id: string }, ctx: Ctx<{ id: string }>) {
   yield <div class="skeleton">Loading user #{props.id}…</div>;
 
   const res = await fetch(`/api/users/${props.id}`, { signal: ctx.signal });
@@ -128,6 +147,66 @@ export async function* UserProfile(props: { id: string }, ctx: Ctx) {
       <p>{user.bio}</p>
     </article>
   );
+}
+```
+
+### Interactive Post-Load Loops (`return () =>` or `for await (props of ctx)`)
+
+After an `async function*` finishes its initial `await` sequence, it can stay interactive in two ways:
+
+1. **Return a live render closure (`return () => <JSX />`)** for local UI state after loading:
+
+```tsx
+export async function* EditableBio(props: { id: string }, ctx: Ctx<{ id: string }>) {
+  yield <p>Loading profile…</p>;
+
+  const res = await fetch(`/api/users/${props.id}`, { signal: ctx.signal });
+  const user = await res.json();
+  let draft = user.bio;
+
+  return () => (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await fetch(`/api/users/${props.id}`, { method: 'PUT', body: draft });
+      }}
+    >
+      <textarea bind:value={draft} />
+      <button type="submit">Save Bio for {user.name}</button>
+    </form>
+  );
+}
+```
+
+2. **Iterate `for await (props of ctx)`** when subsequent renders also perform `await` steps or react to `signal()` / event updates inside an async loop. Unlike a bare `while (true)` loop, `for await (props of ctx)` suspends cleanly between renders until an event handler, `signal()` write, `ctx.refresh()`, or prop update wakes the component—and exits automatically after the initial resolved pass during SSR:
+
+```tsx
+export async function* LiveSearch(props: { endpoint: string }, ctx: Ctx<{ endpoint: string }>) {
+  let query = '';
+  let results: string[] = [];
+
+  for await (props of ctx) {
+    yield (
+      <section>
+        <input
+          bind:value={query}
+          placeholder="Search packages…"
+          onInput={async () => {
+            const res = await fetch(`${props.endpoint}?q=${encodeURIComponent(query)}`, {
+              signal: ctx.signal,
+            });
+            results = await res.json();
+            ctx.refresh();
+          }}
+        />
+        <ul>
+          {results.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 }
 ```
 

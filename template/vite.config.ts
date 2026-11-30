@@ -5,6 +5,9 @@ export default defineConfig({
   plugins: [blokd()],
   lint: {
     ignorePatterns: ['node_modules/**', 'dist/**'],
+    rules: {
+      'require-yield': 'off',
+    },
     options: {
       typeAware: true,
       typeCheck: true,

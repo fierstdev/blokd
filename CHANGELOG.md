@@ -4,6 +4,14 @@ All notable changes to **Blokd** are documented in this file. The format follows
 
 ---
 
+## [1.3.0-beta.1] - 2026-11-29
+
+- **Live Render Closure Shorthand (`return () => <JSX />`) & Live `props` Proxy:** `function`, `function*`, and `async function*` components can now `return (props) => <JSX />` directly for single-view reactive state without `for (props of ctx)` boilerplate. `mountComponent()` wraps the initial `props` object in a lightweight read-through `Proxy` so `props.x` inside returned closures always reads the latest parent props across updates. Exported plain functions returning closures are automatically promoted to revivable SSR islands.
+- **Interactive Async Context Loop (`for await (props of ctx)`):** `Ctx<P>` now implements `[Symbol.asyncIterator]()`, allowing `async function*` components to suspend cleanly between interactive renders on the client while exiting automatically after the initial resolved pass during SSR.
+- **Algebraic `STEP` Checkpoints & State Receipts (`STEP`, `ReceiptCollector`):** Synchronous `function*` components can delegate via `yield*` to `STEP` (`Symbol.for('blokd.step')`) descriptors (`{ id, args?, run }`). `renderToStringAsync()` and `renderToStream()` await `run()` (with optional `ReceiptCollector.memoize()`), record deterministic receipts (`data-blokd-receipt` or deduplicated `data-blokd-rid`), and replay them synchronously in **0 microtasks** during client `claim()`—warning in development (`import.meta.hot`) if step IDs diverge from SSR order.
+- **Zero-JS `revive: 'auto'` & Nested Route Boundaries (`__blokdBoundary`):** `DocumentOptions.revive` now accepts `'auto'` to omit the client `<script type="module">` bootstrap automatically when zero `<blokd-island>` elements render. Route outlet components marked with `__blokdBoundary = true` isolate child islands from parent layout prop serialization, while `installRevival()` activates ancestor islands outer-to-inner and preserves tree-scoped `provide()` context across revived island boundaries.
+- **Adapter Hooks (`_setReceiptResolver`, `_setStepCacheResolver`, `_getActiveOwner`):** Low-level primitives powering `@fierst/c7t` ("Construct") State Receipts, static SSG `__c7t.json` sidecar navigation, and auto-refreshing streaming generators with zero HTTP or Node dependencies in `@fierst/blokd`.
+
 ## [1.2.3] - 2026-11-27
 
 - Ship the guides, Astro integration walkthrough, API reference and standalone `llms.txt` handbook with the package. The playground build also serves the handbook at `/llms.txt`.

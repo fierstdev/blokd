@@ -1,10 +1,10 @@
-# Blokd 1.2.3
+# Blokd 1.3.0-beta.1
 
 When writing Blokd components, NEVER use React hooks. Keep local state in a generator, receive fresh props with for (props of ctx), and delegate interactive steps with yield*. DOM event handlers schedule a refresh. External subscriptions can call ctx.refresh() and use ctx.onCleanup() to unsubscribe.
 
 Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.
 
-This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.2.3/docs/README.md).
+This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.3.0-beta.1/docs/README.md).
 
 # 01. Getting Started with Blokd (Vite+)
 
@@ -173,6 +173,25 @@ export function* Counter(
 - **No `<Show>` or `<For>`:** Plain `if / else` and `items.map((item) => <Row key={item.id} ... />)` work natively.
 - **No manual `ctx.refresh()` for child callbacks:** Any `on*` function prop passed to a child component is automatically wrapped with the parent's microtask scheduler.
 
+### Concise Single-View Shorthand (`return () => <JSX />`)
+
+When a component runs setup once and renders a single reactive template for the rest of its life, you can **return a render closure** instead of writing `for (props of ctx) { yield ... }`. This works identically in `function`, `function*`, and `async function*` components:
+
+```tsx
+export function* Counter(props: { start?: number; label?: string }) {
+  let count = props.start ?? 0;
+
+  // `props` is a live read-through Proxy — `props.label` is always fresh when parents re-render!
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count} (2× = {count * 2})
+    </button>
+  );
+}
+```
+
+Use `for (props of ctx) { yield ... }` when your component branches across distinct lifecycle phases or delegates sub-flows with `yield*`, and use `return () => <JSX />` whenever setup + a single reactive view is cleaner. Both compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
+
 ---
 
 ## 3. Two-Way Form Bindings (`bind:*`)
@@ -227,7 +246,7 @@ export function* StepDisplay() {
 Use `async function*` to express loading states and sequential fetches as straight-line code. Every component receives `ctx.signal` (`AbortSignal`), which aborts immediately on unmount:
 
 ```tsx
-export async function* UserProfile(props: { id: string }, ctx: Ctx) {
+export async function* UserProfile(props: { id: string }, ctx: Ctx<{ id: string }>) {
   yield <div class="skeleton">Loading user #{props.id}…</div>;
 
   const res = await fetch(`/api/users/${props.id}`, { signal: ctx.signal });
@@ -239,6 +258,66 @@ export async function* UserProfile(props: { id: string }, ctx: Ctx) {
       <p>{user.bio}</p>
     </article>
   );
+}
+```
+
+### Interactive Post-Load Loops (`return () =>` or `for await (props of ctx)`)
+
+After an `async function*` finishes its initial `await` sequence, it can stay interactive in two ways:
+
+1. **Return a live render closure (`return () => <JSX />`)** for local UI state after loading:
+
+```tsx
+export async function* EditableBio(props: { id: string }, ctx: Ctx<{ id: string }>) {
+  yield <p>Loading profile…</p>;
+
+  const res = await fetch(`/api/users/${props.id}`, { signal: ctx.signal });
+  const user = await res.json();
+  let draft = user.bio;
+
+  return () => (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await fetch(`/api/users/${props.id}`, { method: 'PUT', body: draft });
+      }}
+    >
+      <textarea bind:value={draft} />
+      <button type="submit">Save Bio for {user.name}</button>
+    </form>
+  );
+}
+```
+
+2. **Iterate `for await (props of ctx)`** when subsequent renders also perform `await` steps or react to `signal()` / event updates inside an async loop. Unlike a bare `while (true)` loop, `for await (props of ctx)` suspends cleanly between renders until an event handler, `signal()` write, `ctx.refresh()`, or prop update wakes the component—and exits automatically after the initial resolved pass during SSR:
+
+```tsx
+export async function* LiveSearch(props: { endpoint: string }, ctx: Ctx<{ endpoint: string }>) {
+  let query = '';
+  let results: string[] = [];
+
+  for await (props of ctx) {
+    yield (
+      <section>
+        <input
+          bind:value={query}
+          placeholder="Search packages…"
+          onInput={async () => {
+            const res = await fetch(`${props.endpoint}?q=${encodeURIComponent(query)}`, {
+              signal: ctx.signal,
+            });
+            results = await res.json();
+            ctx.refresh();
+          }}
+        />
+        <ul>
+          {results.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 }
 ```
 
@@ -423,6 +502,47 @@ function* confirm(ctx: Ctx) {
 `ctx.afterRender(callback)` runs once, in registration order, immediately after **this component's** next successful DOM patch. This includes mounting, updates, async yields, and claiming server HTML. Refs point to their elements and synchronous children have mounted by then. The container can be detached, and browser paint and pending async children have their own timing.
 
 Registration alone does not schedule a render. A callback registered inside another callback waits for the next patch. Unmount, replacement of the generator execution, or a failed render discards pending work. Server rendering skips these callbacks. A thrown error or a returned promise rejection goes to the component's error boundary while the execution is active.
+
+---
+
+## Algebraic Data Checkpoints with `STEP` (`Symbol.for('blokd.step')`)
+
+In addition to yielding UI views, a synchronous `function*` can `yield*` an algebraic **`STEP` checkpoint** (`{ [STEP]: { id, args, run } }`). This lets full-stack frameworks (such as `@fierst/c7t`) and custom data layers run asynchronous work during SSR while reviving on the client **synchronously in 0 microtasks** with zero re-fetching:
+
+```tsx
+import { STEP, type StepEffect } from '@fierst/blokd';
+
+function fetchJSON<T>(url: string): Generator<StepEffect<T>, T, any> {
+  return (function* () {
+    return (yield {
+      [STEP]: {
+        id: `json:${url}`,
+        args: [url],
+        run: async () => (await fetch(url)).json() as Promise<T>,
+      },
+    }) as T;
+  })();
+}
+
+export function* ProjectHeader(props: { id: string }) {
+  // 1. SSR awaits run() and records a State Receipt on the <blokd-island>
+  // 2. Client revival replays the recorded receipt in 0 ticks (zero network fetch!)
+  // 3. Client SPA mount suspends cleanly until run() settles
+  const project = yield* fetchJSON<{ title: string; stars: number }>(`/api/projects/${props.id}`);
+  let starred = false;
+
+  return () => (
+    <header>
+      <h2>{project.title}</h2>
+      <button onClick={() => (starred = !starred)}>
+        ★ {project.stars + (starred ? 1 : 0)}
+      </button>
+    </header>
+  );
+}
+```
+
+During development (`import.meta.hot`), Blokd verifies that replayed `STEP` identifiers match the SSR receipt order and warns immediately if non-deterministic branching (`Math.random()`, `typeof window`) alters the checkpoint sequence before revival finishes.
 
 # 04. Unified Web Components & Native Styling
 
@@ -614,6 +734,28 @@ export default {
 
 For a nonce-based Content Security Policy, pass the response's nonce as `nonce` in the document options and include the matching nonce in the response's `script-src` header. Blokd applies it to its import map, module bootstrap, and deferred streaming swap scripts. The application supplies the policy header and generates a fresh nonce for each response.
 
+### Automatic Zero-JS Static Documents (`revive: 'auto'`)
+
+Pass `revive: 'auto'` to `renderDocument()`, `htmlResponse()`, `renderToStream()`, or `streamResponse()` when rendering mixed static and interactive pages. Blokd enables `<blokd-island>` markers for any exported stateful component that renders, and **completely omits the `<script type="module">` bootstrap** whenever the rendered body contains zero interactive islands—delivering pure 0-KB JS HTML for content pages automatically:
+
+```tsx
+return htmlResponse(<MarketingPage />, {
+  title: 'Pricing',
+  revive: 'auto', // Emits 0 <script> tags if no interactive islands rendered!
+  manifest,
+});
+```
+
+### Nested Route Boundaries (`__blokdBoundary`) & State Receipts
+
+Meta-frameworks and custom nested routers can mark layout slot components with `(Outlet as any).__blokdBoundary = true`:
+
+- **Independent Child Islands:** SSR resets `_inIsland = false` inside the boundary so child pages rendered inside a stateful layout island emit their own independent `<blokd-island>` tags and avoid serializing server-rendered `children` props onto the parent layout.
+- **Outer-to-Inner Context Inheritance:** On interaction, `installRevival()` activates ancestor islands from outermost to innermost and forwards `provide()` context across revived island boundaries automatically.
+- **Deduplicated State Receipts (`ReceiptCollector`):** Pass a custom `receipts` collector in `SSROptions` / `DocumentOptions` (paired with `_setReceiptResolver()` on the client) to deduplicate `STEP` checkpoint payloads into `<script type="application/json">` tables referenced by `data-blokd-rid`.
+
+> **Building a full-stack app?** Check out **`@fierst/c7t` ("Construct")**, the full-stack meta-framework built on Blokd, Hono, and Vite+ with `server()` RPCs, nested file-system layouts, hybrid SSG prerendering, sessions, and edge/Node/Vercel/Bun adapters.
+
 ---
 
 ## 3. Recovering Closed Generators with `<ErrorBoundary>`
@@ -706,7 +848,8 @@ The package is ESM. Import browser APIs from `@fierst/blokd`, server rendering f
 
 | Core export                                                                                 | When and how to use it                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ComponentFn<P>`, `View`                                                                    | A function receives props and `Ctx<P>`. Return a view, yield views from a synchronous generator, or yield from an async generator. Views include strings, numbers, booleans, null, undefined, nested arrays, templates and component views. Put asynchronous rendering in an async generator.      |
+| `ComponentFn<P>`, `View`, `LiveViewFn<P>`                                                   | A function receives props (as a live read-through Proxy on the client) and `Ctx<P>`. Return a view, return a live render closure `(props) => View` (`LiveViewFn<P>`), yield views from `function*`, or yield/return from `async function*`. Views include strings, numbers, booleans, null, undefined, nested arrays, templates and component views. |
+| `STEP`, `isStepEffect(v)`, `StepDescriptor<T>`, `StepEffect<T>`                             | Algebraic checkpoint protocol (`Symbol.for('blokd.step')`). Yielding `{ [STEP]: { id, args?, run } }` inside `function*` awaits `run()` on SSR (recording a receipt), replays synchronously in 0 ticks during `claim()`, and suspends cleanly until `run()` settles on fresh client mounts.                                                          |
 | `render(view, element)`                                                                     | Clears the container and mounts a client root. Keep the returned disposal function and call it when removing that root.                                                                                                                                                                            |
 | `claim(Component, props, element)`                                                          | Attach a component to compatible server-rendered children inside the element. Supply the same initial props and markup. Keep SSR comment markers intact. A mismatch can remount the affected content.                                                                                              |
 | `mountComponent(fn, props, parent, before, claimTarget?, onError?, key?, parentContext?)`   | Lower-level host integration. Insert before a sibling or pass null to append. A claim target is an element or a `ClaimRange` with parent and nullable start/end comment anchors. Both mount and claim return a `ComponentHandle` with fn, optional key, update(nextProps), and dispose().          |
@@ -714,7 +857,7 @@ The package is ESM. Import browser APIs from `@fierst/blokd`, server rendering f
 | `createContext(defaultValue)`, `provide(context, value)`, `useContext(context)`, `Provider` | Create one shared context identity. Supply its value inside a rendering ancestor or via Provider's context/value props. The nearest provider wins, siblings are isolated, and a missing provider yields the default. On hosts without Node async context storage, capture context before awaiting. |
 | `ErrorBoundary`                                                                             | Wrap children with fallback(error, reset) and optional onError(error). Calling reset mounts fresh children. Return event-handler promises so their rejections reach the owning boundary.                                                                                                           |
 
-A synchronous generator retains local variables between yields. Read incoming props inside `for (props of ctx)`. DOM handlers and child callback props named like events schedule an owner update. For external notifications, change state and call `ctx.refresh()`. Register timers, listeners and subscriptions for disposal with `ctx.onCleanup(fn)` or a generator finally block. Each execution has an AbortSignal at `ctx.signal`. Pass it into fetch. Read DOM after patching with `ctx.afterRender(fn)`, including from a ref callback. It runs once, and registering it alone does not trigger a render.
+A synchronous generator retains local variables between yields or inside a returned `() => View` closure. Read incoming props inside `for (props of ctx)` or directly via `props.x` inside `return () => <JSX />`. An async generator can stay interactive after initial awaits either by returning `() => <JSX />` or iterating `for await (props of ctx)`, which suspends cleanly between renders until an event, signal, prop update, or `ctx.refresh()` wakes it. DOM handlers and child callback props named like events schedule an owner update. For external notifications, change state and call `ctx.refresh()`. Register timers, listeners and subscriptions for disposal with `ctx.onCleanup(fn)` or a generator finally block. Each execution has an AbortSignal at `ctx.signal`. Pass it into fetch. Read DOM after patching with `ctx.afterRender(fn)`, including from a ref callback. It runs once, and registering it alone does not trigger a render.
 
 ## JSX and tagged templates
 
@@ -742,7 +885,7 @@ The `@fierst/blokd/jsx-runtime` and `@fierst/blokd/jsx-dev-runtime` entries expo
 
 ### Compiler and adapter vocabulary
 
-`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, and `__blokdHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
+`_tpl(html, bindings)` creates a CompiledTemplate with indexed SlotBinding records for node, attr, or spread paths. `_slot(template, values, key?)` creates a SlotView branded by SLOT. `_comp(fn, props?, key?, src?)` creates a CompView branded by COMP. The client patches slots when values change. Table fragments and SVG descendants use their native parsing contexts. Framework adapters use `_runWithContext` to scope execution, `_decodeIslandValue` to restore encoded props, `_setReceiptResolver` to resolve `data-blokd-rid` State Receipts during `claim()`, `_setStepCacheResolver` to resolve preloaded SSG step sidecars synchronously during SPA navigation, `_getActiveOwner` to schedule owner updates from streaming data helpers, `__blokdBoundary` on route outlet components to isolate child islands, and `__blokdHmrAccept` to replace mounted component code during development. Application components normally use JSX or tagged HTML.
 
 ## Custom elements and styles
 
@@ -770,7 +913,7 @@ Use ordinary links for navigation. Set transitions={false} on Router to disable 
 | streamResponse(view, opts?, status = 200)    | Fetch Response backed by the document stream.                                                                                                                                                         |
 | resolveIslandSrc(src, manifest?, base = '/') | Resolve a source path through a RevivalManifest, preserving its #export. Accepts a filename or {file} entry. Relative targets use base. Missing entries keep the original URL.                        |
 
-Fragment SSROptions are revive (opt in), manifest and base. DocumentOptions supports those and defaults revive to true, lang to 'en', and title to 'Blokd'. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use {revive: false}. Streaming swaps still use scripts to display deferred content.
+Fragment SSROptions are revive (opt in), manifest, base, and receipts (`ReceiptCollector`). DocumentOptions supports those and defaults revive to true (`true | false | 'auto'`), lang to 'en', and title to 'Blokd'. With `revive: 'auto'`, DocumentOptions and streaming responses emit the `<script type="module">` loader only when at least one `<blokd-island>` rendered in the document body. Set head to trusted HTML, importmap to a specifier-to-URL map, nonce to the response's CSP nonce, and revivalUrl/runtimeUrl to override browser entry URLs. A fragment with revival markers needs a host-installed loader. For a static document use `{revive: false}` or `{revive: 'auto'}`. Streaming swaps still use scripts to display deferred content.
 
 Island props support null, undefined, strings, booleans, finite numbers, arrays, plain objects, valid dates, URLSearchParams, templates, client component views and exported client callbacks. These values and module references are visible to the browser. For a captured callback, export the owning component so the browser can recreate the closure. The encoder reports a path when a value is cyclic, a server-only closure, or an unsupported instance.
 
