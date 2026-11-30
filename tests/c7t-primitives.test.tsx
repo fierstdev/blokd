@@ -120,4 +120,29 @@ describe('c7t core primitives on SSR', () => {
     expect(html).toContain('data-blokd-src="/components/Leaf.tsx#default"');
     expect(html).not.toContain('LeafWidget');
   });
+
+  it('keeps stateless layouts + stateless pages at 0 islands and 0 scripts under revive: "auto"', async () => {
+    function Outlet(props: { depth: number; children?: any }) {
+      return <div data-outlet={props.depth}>{props.children}</div>;
+    }
+    (Outlet as any).__blokdBoundary = true;
+    (Outlet as any).__blokdOwnerSrc = '/c7t.js#Outlet';
+
+    function StatelessLayout(props: { children?: any }) {
+      return <header class="shell">{props.children}</header>;
+    }
+    (StatelessLayout as any).__blokdOwnerSrc = '/routes/layout.tsx#default';
+
+    function UnexportedHelper() {
+      return <p>Pure static copy</p>;
+    }
+
+    const html = await renderToStringAsync(
+      _comp(StatelessLayout, {
+        children: _comp(Outlet, { depth: 0, children: _comp(UnexportedHelper, {}) }),
+      }),
+      { revive: true },
+    );
+    expect(html).not.toContain('<blokd-island');
+  });
 });

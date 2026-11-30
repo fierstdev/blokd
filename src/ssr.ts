@@ -223,6 +223,7 @@ function needsClientOwner(view: View): boolean {
       );
     });
   if (COMP in view) {
+    if ((view[COMP] as any).__blokdBoundary) return false;
     if (!view.src && !(view[COMP] as any).__blokdOwnerSrc) return true;
     try {
       encodeIslandValue(view.p, (src) => src);

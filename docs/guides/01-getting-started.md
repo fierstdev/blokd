@@ -59,44 +59,52 @@ export default defineConfig({
 });
 ```
 
-Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components:
+Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components using either `return () => <JSX />` (concise single-view shorthand) or `for (props of ctx) { yield <JSX />; }` (multi-step render loops):
 
 ```tsx
 import { render } from '@fierst/blokd';
 
-export function* Counter() {
+export function* Counter(props: { label?: string }) {
   let count = 0;
-  for (;;) {
-    yield <button onClick={() => count++}>Clicks: {count}</button>;
-  }
+
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count}
+    </button>
+  );
 }
 
-render(<Counter />, document.getElementById('app')!);
+render(<Counter label="Score" />, document.getElementById('app')!);
 ```
+
+> **Linting tip:** If you use the `return () => <JSX />` closure shorthand inside `function*`, add `rules: { 'require-yield': 'off' }` to the `lint` section of `vite.config.ts` (pre-configured automatically in the Blokd starter).
 
 The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Blokd lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
 
 ---
 
-## 5. Universal Edge SSR (`workerd` or Any Fetch Server)
+## 5. Universal Edge & Streaming SSR (`workerd` or Any Fetch Server)
 
-Use a TSX server entry in a Fetch-based host. Build and serve the client assets first, then import that build's manifest in your server bundle.
+Use a TSX server entry in any Fetch-based host (Cloudflare Workers, Bun, Deno, or Node). Build and serve the client assets first, then import that build's manifest in your server bundle:
 
 ```tsx
 import manifest from '../dist/blokd-manifest.json' with { type: 'json' };
-import { htmlResponse } from '@fierst/blokd/ssr';
+import { streamResponse } from '@fierst/blokd/ssr';
 import { App } from './app.tsx';
 
 export default {
   fetch(req: Request) {
     const url = new URL(req.url);
-    return htmlResponse(<App url={url.pathname + url.search} />, {
+    return streamResponse(<App url={url.pathname + url.search} />, {
       title: 'My App',
-      revive: true,
+      // 'auto' emits the lazy-revival <script> ONLY if at least one <blokd-island> rendered!
+      revive: 'auto',
       manifest,
     });
   },
 };
 ```
+
+Use `htmlResponse()` for synchronous trees, `renderToStringAsync()` for buffered async fragments, and `streamResponse()` for out-of-order streaming HTML with `async function*` loading skeletons. For a full-stack meta-framework with file-system nested layouts, `server()` RPCs, SSG sidecars, sessions, and production adapters, see **`@fierst/c7t` ("Construct")**.
 
 For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/blokd-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.

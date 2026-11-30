@@ -67,45 +67,53 @@ export default defineConfig({
 });
 ```
 
-Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components:
+Set `"jsx": "react-jsx"` and `"jsxImportSource": "@fierst/blokd"` in `tsconfig.json`, and write standard `.tsx` components using either `return () => <JSX />` (concise single-view shorthand) or `for (props of ctx) { yield <JSX />; }` (multi-step render loops):
 
 ```tsx
 import { render } from '@fierst/blokd';
 
-export function* Counter() {
+export function* Counter(props: { label?: string }) {
   let count = 0;
-  for (;;) {
-    yield <button onClick={() => count++}>Clicks: {count}</button>;
-  }
+
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count}
+    </button>
+  );
 }
 
-render(<Counter />, document.getElementById('app')!);
+render(<Counter label="Score" />, document.getElementById('app')!);
 ```
+
+> **Linting tip:** If you use the `return () => <JSX />` closure shorthand inside `function*`, add `rules: { 'require-yield': 'off' }` to the `lint` section of `vite.config.ts` (pre-configured automatically in the Blokd starter).
 
 The Vite plugin parses JSX and TSX with **Oxc** before Vite strips TypeScript. Blokd lowers JSX into hoisted template slots, maps expressions back to their original positions, and stamps exported generator components for lazy revival. The Astro integration uses the same compiler.
 
 ---
 
-## 5. Universal Edge SSR (`workerd` or Any Fetch Server)
+## 5. Universal Edge & Streaming SSR (`workerd` or Any Fetch Server)
 
-Use a TSX server entry in a Fetch-based host. Build and serve the client assets first, then import that build's manifest in your server bundle.
+Use a TSX server entry in any Fetch-based host (Cloudflare Workers, Bun, Deno, or Node). Build and serve the client assets first, then import that build's manifest in your server bundle:
 
 ```tsx
 import manifest from '../dist/blokd-manifest.json' with { type: 'json' };
-import { htmlResponse } from '@fierst/blokd/ssr';
+import { streamResponse } from '@fierst/blokd/ssr';
 import { App } from './app.tsx';
 
 export default {
   fetch(req: Request) {
     const url = new URL(req.url);
-    return htmlResponse(<App url={url.pathname + url.search} />, {
+    return streamResponse(<App url={url.pathname + url.search} />, {
       title: 'My App',
-      revive: true,
+      // 'auto' emits the lazy-revival <script> ONLY if at least one <blokd-island> rendered!
+      revive: 'auto',
       manifest,
     });
   },
 };
 ```
+
+Use `htmlResponse()` for synchronous trees, `renderToStringAsync()` for buffered async fragments, and `streamResponse()` for out-of-order streaming HTML with `async function*` loading skeletons. For a full-stack meta-framework with file-system nested layouts, `server()` RPCs, SSG sidecars, sessions, and production adapters, see **`@fierst/c7t` ("Construct")**.
 
 For a split client/server build, keep browser-safe components in shared modules. Import the island modules from the client entry (a side-effect import such as `import './Counter.tsx'` lets the plugin discover its exports). Run `vp build` for the client, then `vp build --ssr src/server.tsx --outDir dist-server` for a server entry at that path. Resolve the manifest import relative to the entry file, for example `../dist/blokd-manifest.json` from `src/server.tsx`. Serve the contents of `dist/` at the configured public base. Route document requests to your Fetch handler and asset requests to the client files. The handler above is a Fetch-host module, so a Node HTTP server needs its own Request/Response adapter.
 
@@ -534,9 +542,7 @@ export function* ProjectHeader(props: { id: string }) {
   return () => (
     <header>
       <h2>{project.title}</h2>
-      <button onClick={() => (starred = !starred)}>
-        ★ {project.stars + (starred ? 1 : 0)}
-      </button>
+      <button onClick={() => (starred = !starred)}>★ {project.stars + (starred ? 1 : 0)}</button>
     </header>
   );
 }
@@ -615,6 +621,117 @@ defineElement('blokd-counter', Counter, {
   }
   ```
 - **Shadow DOM (`css` or CSS Module Scripts):** Ideal for portable Web Components (`defineElement(..., { shadow: true, styles })`) where strict style encapsulation is desired.
+  - Note on SSR: `scope` generates deterministic class names on both server and client and attaches `document.adoptedStyleSheets` in the browser. When zero-FOUC styling is required on the very first server-rendered paint before JS runs, pair your components with an external `.css` stylesheet linked in `<head>`.
+
+---
+
+## 3. Dynamic Styling Directives (`class:*`, `style:*`, `var:*`)
+
+Blokd compiles conditional classes, individual inline styles, and CSS custom properties directly into targeted DOM attribute/style patches—and merges them into a single clean `class` / `style` attribute during SSR:
+
+```tsx
+export function* MeterBar(props: { label: string; initial?: number }) {
+  let percent = props.initial ?? 65;
+
+  return () => (
+    <div
+      class="meter"
+      class:critical={percent > 90}
+      class:healthy={percent <= 90}
+      var:fill={`${percent}%`}
+      style:opacity={percent === 0 ? '0.5' : '1'}
+    >
+      <span>
+        {props.label}: {percent}%
+      </span>
+      <input type="range" min="0" max="100" bind:value={percent} />
+    </div>
+  );
+}
+```
+
+---
+
+## 4. Real-World Example: Embeddable Color Swatch Custom Element with `CustomEvent`
+
+Design-system teams often need components that work inside plain HTML, CMS content, or non-Blokd apps while emitting standard DOM events:
+
+```tsx
+import { css, defineElement, type Ctx } from '@fierst/blokd';
+
+const SWATCH_STYLES = css`
+  :host {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  button {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: var(--swatch);
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    border-color: currentColor;
+    transform: scale(1.1);
+  }
+`;
+
+export function* SwatchPicker(
+  props: { colors?: string[]; value?: string },
+  ctx: Ctx<{ colors?: string[]; value?: string }>,
+) {
+  let hostEl: HTMLElement | null = null;
+  let selected = props.value ?? '#0071e3';
+
+  for (props of ctx) {
+    const palette = props.colors ?? ['#0071e3', '#34c759', '#ff9500', '#ff3b30'];
+    if (props.value && props.value !== selected) {
+      selected = props.value;
+    }
+
+    yield (
+      <div
+        role="radiogroup"
+        aria-label="Theme color"
+        ref={(el) => {
+          hostEl = (el.getRootNode() as ShadowRoot)?.host as HTMLElement | null;
+        }}
+      >
+        {palette.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            aria-label={hex}
+            aria-pressed={selected === hex}
+            var:swatch={hex}
+            onClick={() => {
+              selected = hex;
+              hostEl?.dispatchEvent(
+                new CustomEvent('swatch-change', {
+                  detail: { color: hex },
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+}
+
+defineElement('blokd-swatch-picker', SwatchPicker, {
+  props: { colors: 'json', value: 'string' },
+  shadow: 'open',
+  styles: SWATCH_STYLES,
+});
+```
+
+Any page—vanilla HTML, Markdown, or another framework—can now drop in `<blokd-swatch-picker colors='["#111","#0071e3"]' value="#0071e3"></blokd-swatch-picker>` and listen for bubbling `swatch-change` events.
 
 # 05. Routing, Automatic Lazy Revival, and Error Boundaries
 
@@ -834,6 +951,84 @@ The default slot becomes props.children and each named slot becomes the prop of 
 
 Astro owns the activation schedule. Its island contains Blokd's claim markers. The client renderer attaches to the existing children, preserves compatible input state and disposes on astro:unmount during client navigation. The standalone installRevival bootstrap belongs to Blokd-rendered documents.
 
+## Sharing State Across Separate Astro Islands (`signal()`)
+
+One of Blokd's biggest strengths inside Astro is **zero-provider cross-island state**: two completely separate islands on an `.astro` page (such as a header cart badge and product cards down the page) can import the same `signal()` module and stay synchronized automatically with zero Context wrappers:
+
+```ts
+// src/stores/cart.ts
+import { signal } from '@fierst/blokd';
+
+export interface CartItem {
+  sku: string;
+  title: string;
+  qty: number;
+}
+
+export const cartItems = signal<CartItem[]>([]);
+
+export function addItemToCart(sku: string, title: string) {
+  cartItems.update((prev) => {
+    const existing = prev.find((item) => item.sku === sku);
+    if (existing) {
+      return prev.map((item) => (item.sku === sku ? { ...item, qty: item.qty + 1 } : item));
+    }
+    return [...prev, { sku, title, qty: 1 }];
+  });
+}
+```
+
+```tsx
+// src/components/CartBadge.blokd.tsx
+/** @jsxImportSource @fierst/blokd */
+import { cartItems } from '../stores/cart';
+
+export function* CartBadge() {
+  // Automatically re-renders whenever `cartItems` updates anywhere on the page!
+  return () => {
+    const total = cartItems().reduce((sum, item) => sum + item.qty, 0);
+    return <a href="/cart">Cart ({total})</a>;
+  };
+}
+```
+
+```tsx
+// src/components/AddToCart.blokd.tsx
+/** @jsxImportSource @fierst/blokd */
+import { addItemToCart } from '../stores/cart';
+
+export function* AddToCart(props: { sku: string; title: string }) {
+  let justAdded = false;
+
+  return () => (
+    <button
+      onClick={() => {
+        addItemToCart(props.sku, props.title);
+        justAdded = true;
+      }}
+    >
+      {justAdded ? 'Added ✓' : `Add ${props.title}`}
+    </button>
+  );
+}
+```
+
+```astro
+---
+// src/pages/shop.astro
+import { CartBadge } from '../components/CartBadge.blokd';
+import { AddToCart } from '../components/AddToCart.blokd';
+---
+<header>
+  <CartBadge client:load />
+</header>
+
+<main>
+  <AddToCart client:idle sku="kbd-01" title="Mechanical Keyboard" />
+  <AddToCart client:visible sku="mse-02" title="Wireless Mouse" />
+</main>
+```
+
 ## Adapter entry points
 
 The default integration is also exported as blokdAstro. Its types are BlokdAstroOptions, AstroIntegration, AstroRendererConfig and AstroSetupContext. The default export of `@fierst/blokd/astro/server` exposes check and renderToStaticMarkup, also available as named exports. The former selects Blokd components. The latter receives Component, props, slots and optional AstroComponentMetadata and asynchronously returns AstroServerRenderResult with html and optional attrs. AstroServerRenderer describes that contract.
@@ -846,16 +1041,16 @@ The package is ESM. Import browser APIs from `@fierst/blokd`, server rendering f
 
 ## Components and DOM ownership
 
-| Core export                                                                                 | When and how to use it                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core export                                                                                 | When and how to use it                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ComponentFn<P>`, `View`, `LiveViewFn<P>`                                                   | A function receives props (as a live read-through Proxy on the client) and `Ctx<P>`. Return a view, return a live render closure `(props) => View` (`LiveViewFn<P>`), yield views from `function*`, or yield/return from `async function*`. Views include strings, numbers, booleans, null, undefined, nested arrays, templates and component views. |
 | `STEP`, `isStepEffect(v)`, `StepDescriptor<T>`, `StepEffect<T>`                             | Algebraic checkpoint protocol (`Symbol.for('blokd.step')`). Yielding `{ [STEP]: { id, args?, run } }` inside `function*` awaits `run()` on SSR (recording a receipt), replays synchronously in 0 ticks during `claim()`, and suspends cleanly until `run()` settles on fresh client mounts.                                                          |
-| `render(view, element)`                                                                     | Clears the container and mounts a client root. Keep the returned disposal function and call it when removing that root.                                                                                                                                                                            |
-| `claim(Component, props, element)`                                                          | Attach a component to compatible server-rendered children inside the element. Supply the same initial props and markup. Keep SSR comment markers intact. A mismatch can remount the affected content.                                                                                              |
-| `mountComponent(fn, props, parent, before, claimTarget?, onError?, key?, parentContext?)`   | Lower-level host integration. Insert before a sibling or pass null to append. A claim target is an element or a `ClaimRange` with parent and nullable start/end comment anchors. Both mount and claim return a `ComponentHandle` with fn, optional key, update(nextProps), and dispose().          |
-| `signal(initial)`                                                                           | A `Signal<T>` is callable. Read during synchronous render to subscribe, use peek() to read without subscribing, set(value) to replace, or update(previous => next) to derive a replacement. Object.is-equal writes skip notification. Replace mutated collections to notify readers.               |
-| `createContext(defaultValue)`, `provide(context, value)`, `useContext(context)`, `Provider` | Create one shared context identity. Supply its value inside a rendering ancestor or via Provider's context/value props. The nearest provider wins, siblings are isolated, and a missing provider yields the default. On hosts without Node async context storage, capture context before awaiting. |
-| `ErrorBoundary`                                                                             | Wrap children with fallback(error, reset) and optional onError(error). Calling reset mounts fresh children. Return event-handler promises so their rejections reach the owning boundary.                                                                                                           |
+| `render(view, element)`                                                                     | Clears the container and mounts a client root. Keep the returned disposal function and call it when removing that root.                                                                                                                                                                                                                              |
+| `claim(Component, props, element)`                                                          | Attach a component to compatible server-rendered children inside the element. Supply the same initial props and markup. Keep SSR comment markers intact. A mismatch can remount the affected content.                                                                                                                                                |
+| `mountComponent(fn, props, parent, before, claimTarget?, onError?, key?, parentContext?)`   | Lower-level host integration. Insert before a sibling or pass null to append. A claim target is an element or a `ClaimRange` with parent and nullable start/end comment anchors. Both mount and claim return a `ComponentHandle` with fn, optional key, update(nextProps), and dispose().                                                            |
+| `signal(initial)`                                                                           | A `Signal<T>` is callable. Read during synchronous render to subscribe, use peek() to read without subscribing, set(value) to replace, or update(previous => next) to derive a replacement. Object.is-equal writes skip notification. Replace mutated collections to notify readers.                                                                 |
+| `createContext(defaultValue)`, `provide(context, value)`, `useContext(context)`, `Provider` | Create one shared context identity. Supply its value inside a rendering ancestor or via Provider's context/value props. The nearest provider wins, siblings are isolated, and a missing provider yields the default. On hosts without Node async context storage, capture context before awaiting.                                                   |
+| `ErrorBoundary`                                                                             | Wrap children with fallback(error, reset) and optional onError(error). Calling reset mounts fresh children. Return event-handler promises so their rejections reach the owning boundary.                                                                                                                                                             |
 
 A synchronous generator retains local variables between yields or inside a returned `() => View` closure. Read incoming props inside `for (props of ctx)` or directly via `props.x` inside `return () => <JSX />`. An async generator can stay interactive after initial awaits either by returning `() => <JSX />` or iterating `for await (props of ctx)`, which suspends cleanly between renders until an event, signal, prop update, or `ctx.refresh()` wakes it. DOM handlers and child callback props named like events schedule an owner update. For external notifications, change state and call `ctx.refresh()`. Register timers, listeners and subscriptions for disposal with `ctx.onCleanup(fn)` or a generator finally block. Each execution has an AbortSignal at `ctx.signal`. Pass it into fetch. Read DOM after patching with `ctx.afterRender(fn)`, including from a ref callback. It runs once, and registering it alone does not trigger a render.
 

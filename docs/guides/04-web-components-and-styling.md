@@ -69,3 +69,114 @@ defineElement('blokd-counter', Counter, {
   }
   ```
 - **Shadow DOM (`css` or CSS Module Scripts):** Ideal for portable Web Components (`defineElement(..., { shadow: true, styles })`) where strict style encapsulation is desired.
+  - Note on SSR: `scope` generates deterministic class names on both server and client and attaches `document.adoptedStyleSheets` in the browser. When zero-FOUC styling is required on the very first server-rendered paint before JS runs, pair your components with an external `.css` stylesheet linked in `<head>`.
+
+---
+
+## 3. Dynamic Styling Directives (`class:*`, `style:*`, `var:*`)
+
+Blokd compiles conditional classes, individual inline styles, and CSS custom properties directly into targeted DOM attribute/style patches—and merges them into a single clean `class` / `style` attribute during SSR:
+
+```tsx
+export function* MeterBar(props: { label: string; initial?: number }) {
+  let percent = props.initial ?? 65;
+
+  return () => (
+    <div
+      class="meter"
+      class:critical={percent > 90}
+      class:healthy={percent <= 90}
+      var:fill={`${percent}%`}
+      style:opacity={percent === 0 ? '0.5' : '1'}
+    >
+      <span>
+        {props.label}: {percent}%
+      </span>
+      <input type="range" min="0" max="100" bind:value={percent} />
+    </div>
+  );
+}
+```
+
+---
+
+## 4. Real-World Example: Embeddable Color Swatch Custom Element with `CustomEvent`
+
+Design-system teams often need components that work inside plain HTML, CMS content, or non-Blokd apps while emitting standard DOM events:
+
+```tsx
+import { css, defineElement, type Ctx } from '@fierst/blokd';
+
+const SWATCH_STYLES = css`
+  :host {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  button {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: var(--swatch);
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    border-color: currentColor;
+    transform: scale(1.1);
+  }
+`;
+
+export function* SwatchPicker(
+  props: { colors?: string[]; value?: string },
+  ctx: Ctx<{ colors?: string[]; value?: string }>,
+) {
+  let hostEl: HTMLElement | null = null;
+  let selected = props.value ?? '#0071e3';
+
+  for (props of ctx) {
+    const palette = props.colors ?? ['#0071e3', '#34c759', '#ff9500', '#ff3b30'];
+    if (props.value && props.value !== selected) {
+      selected = props.value;
+    }
+
+    yield (
+      <div
+        role="radiogroup"
+        aria-label="Theme color"
+        ref={(el) => {
+          hostEl = (el.getRootNode() as ShadowRoot)?.host as HTMLElement | null;
+        }}
+      >
+        {palette.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            aria-label={hex}
+            aria-pressed={selected === hex}
+            var:swatch={hex}
+            onClick={() => {
+              selected = hex;
+              hostEl?.dispatchEvent(
+                new CustomEvent('swatch-change', {
+                  detail: { color: hex },
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+}
+
+defineElement('blokd-swatch-picker', SwatchPicker, {
+  props: { colors: 'json', value: 'string' },
+  shadow: 'open',
+  styles: SWATCH_STYLES,
+});
+```
+
+Any page—vanilla HTML, Markdown, or another framework—can now drop in `<blokd-swatch-picker colors='["#111","#0071e3"]' value="#0071e3"></blokd-swatch-picker>` and listen for bubbling `swatch-change` events.
