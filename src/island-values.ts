@@ -49,10 +49,17 @@ export function encodeIslandValue(input: unknown, resolve: (src: string) => stri
           throw new IslandValueError(
             `Cannot revive ${path}: component has no client module export.`,
           );
+        const compProps =
+          value[COMP].__blokdBoundary &&
+          value.p &&
+          typeof value.p === 'object' &&
+          'children' in value.p
+            ? Object.fromEntries(Object.entries(value.p).filter(([k]) => k !== 'children'))
+            : value.p;
         return [
           'component',
           resolve(src),
-          encode(value.p, path + '.props'),
+          encode(compProps, path + '.props'),
           encode(value.k, path + '.key'),
         ];
       }

@@ -21,18 +21,27 @@ export function installRevival(runtimeUrl = '@fierst/blokd'): () => void {
   const preloaded = new Set<string>();
 
   const preload = (el: Element | null) => {
-    const island = el?.closest?.('[data-blokd-src]');
-    if (!island || revived.has(island)) return;
-    const src = island.getAttribute('data-blokd-src')!.split('#')[0];
-    if (preloaded.has(src)) return;
-    preloaded.add(src);
-    const link = document.createElement('link');
-    link.rel = 'modulepreload';
-    link.href = src;
-    document.head.appendChild(link);
+    let cur = el?.closest?.('[data-blokd-src]') ?? null;
+    while (cur) {
+      if (!revived.has(cur)) {
+        const src = cur.getAttribute('data-blokd-src')!.split('#')[0];
+        if (!preloaded.has(src)) {
+          preloaded.add(src);
+          const link = document.createElement('link');
+          link.rel = 'modulepreload';
+          link.href = src;
+          document.head.appendChild(link);
+        }
+      }
+      cur = cur.parentElement?.closest?.('[data-blokd-src]') ?? null;
+    }
   };
 
-  const claimIsland = async (island: Element) => {
+  const claimIsland = async (island: Element): Promise<boolean> => {
+    const ancestor = island.parentElement?.closest?.('[data-blokd-src]');
+    const ancestorReady =
+      ancestor && !revived.has(ancestor) ? reviveIsland(ancestor) : Promise.resolve(true);
+
     const spec = island.getAttribute('data-blokd-src')!;
     const [url, exportName = 'default'] = spec.split(/#(.*)/s);
     const rawProps = island.getAttribute('data-blokd-props');
@@ -41,9 +50,9 @@ export function installRevival(runtimeUrl = '@fierst/blokd'): () => void {
       props[key] = new URLSearchParams(props[key]);
     }
 
-    const [rt, mod] = await Promise.all([
-      import(/* @vite-ignore */ runtimeUrl),
-      import(/* @vite-ignore */ url),
+    const [, [rt, mod]] = await Promise.all([
+      ancestorReady,
+      Promise.all([import(/* @vite-ignore */ runtimeUrl), import(/* @vite-ignore */ url)]),
     ]);
     const values = island.getAttribute('data-blokd-values');
     if (values) props = await rt._decodeIslandValue(JSON.parse(values));

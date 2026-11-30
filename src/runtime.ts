@@ -6,6 +6,7 @@
 import { routeContext } from './route-context.ts';
 export const SLOT: unique symbol = Symbol.for('blokd.slot') as any;
 export const COMP: unique symbol = Symbol.for('blokd.comp') as any;
+export const STEP: unique symbol = Symbol.for('blokd.step') as any;
 
 // Statically folded to `false` by Vite+ / Rolldown in production builds,
 // while safely short-circuiting to `false` in zero-build browser ESM.
@@ -21,12 +22,44 @@ export interface Signal<T> {
   update(fn: (prev: T) => T): void;
 }
 
-export interface Ctx<P = any> extends Iterable<P> {
+export interface Ctx<P = any> extends Iterable<P>, AsyncIterable<P> {
   readonly signal: AbortSignal;
   refresh(): void;
   /** Run once after this execution's next successful client DOM patch. */
   afterRender(callback: () => void): void;
   onCleanup(cb: () => void): void;
+}
+
+export interface StepDescriptor<T = any> {
+  readonly id: string;
+  readonly args: readonly unknown[];
+  readonly run: (signal: AbortSignal) => T | Promise<T>;
+}
+
+export interface StepEffect<T = any> {
+  readonly [STEP]: StepDescriptor<T>;
+}
+
+export function isStepEffect(val: unknown): val is StepEffect {
+  return typeof val === 'object' && val !== null && STEP in val;
+}
+
+export type RecordedStepResult =
+  | { readonly id: string; readonly value: unknown; readonly error?: never }
+  | { readonly id: string; readonly error: unknown; readonly value?: never };
+
+export interface ClaimReceipt {
+  readonly steps: readonly RecordedStepResult[];
+  readonly skipYields?: number;
+}
+
+export type ReceiptResolver = (rootEl: Element) => ClaimReceipt | undefined;
+
+let customReceiptResolver: ReceiptResolver | null = null;
+
+/** @internal Register a custom receipt lookup (e.g. `@fierst/c7t` `$ref`-deduplicated receipt store). */
+export function _setReceiptResolver(resolver: ReceiptResolver | null): void {
+  customReceiptResolver = resolver;
 }
 
 export interface Context<T> {
@@ -60,17 +93,20 @@ export interface CompView<P = any> {
   readonly src?: string;
 }
 
+export type LiveViewFn<P = any> = (props: P) => View;
+
 export type ComponentFn<P = any> = (
   props: P,
   ctx: Ctx<P>,
 ) =>
   | View
-  | Generator<View, View | void, NoInfer<P>>
-  | AsyncGenerator<View, View | void, NoInfer<P>>;
+  | LiveViewFn<P>
+  | Generator<View | StepEffect<any>, View | LiveViewFn<P> | void, NoInfer<P>>
+  | AsyncGenerator<View | StepEffect<any>, View | LiveViewFn<P> | void, NoInfer<P>>;
 
 export function isAsyncComponentResult(
   result: ReturnType<ComponentFn>,
-): result is AsyncGenerator<View, View | void, any> {
+): result is AsyncGenerator<View | StepEffect<any>, View | LiveViewFn<any> | void, any> {
   return (
     typeof result === 'object' &&
     result !== null &&
@@ -80,7 +116,7 @@ export function isAsyncComponentResult(
 }
 export function isSyncComponentResult(
   result: ReturnType<ComponentFn>,
-): result is Generator<View, View | void, any> {
+): result is Generator<View | StepEffect<any>, View | LiveViewFn<any> | void, any> {
   return (
     typeof result === 'object' &&
     result !== null &&
@@ -547,6 +583,18 @@ export function bindingSetter(name: string, binding: unknown): (value: unknown) 
   return set;
 }
 
+export interface ActiveOwnerHandle {
+  readonly signal: AbortSignal;
+  schedule(): void;
+}
+
+let activeHandlerOwner: ActiveOwnerHandle | null = null;
+
+/** @internal Read the component owner currently invoking a DOM or callback handler (used by streaming RPC stubs). */
+export function _getActiveOwner(): ActiveOwnerHandle | null {
+  return activeHandlerOwner;
+}
+
 function invokeHandler<T>(owner: Owner | null, name: string, fn: (value: T) => unknown, value: T) {
   const signal = owner?.signal;
   const report = (error: unknown) => {
@@ -554,6 +602,8 @@ function invokeHandler<T>(owner: Owner | null, name: string, fn: (value: T) => u
     if (owner?.onError) owner.onError(error);
     else console.error(`[Blokd ${name} handler error]`, error);
   };
+  const prevOwner = activeHandlerOwner;
+  activeHandlerOwner = owner;
   try {
     const result = fn(value);
     if (result && typeof (result as PromiseLike<unknown>).then === 'function')
@@ -563,6 +613,7 @@ function invokeHandler<T>(owner: Owner | null, name: string, fn: (value: T) => u
   } catch (error) {
     report(error);
   } finally {
+    activeHandlerOwner = prevOwner;
     owner?.schedule();
   }
 }
@@ -945,6 +996,8 @@ function wrapChildProps(props: any, parentOwner: Owner | null): any {
       if (!handler) {
         handler = (...args: any[]) => {
           const signal = parentOwner.signal;
+          const prevOwner = activeHandlerOwner;
+          activeHandlerOwner = parentOwner;
           try {
             const result = val(...args);
             if (result && typeof result.then === 'function') {
@@ -954,6 +1007,7 @@ function wrapChildProps(props: any, parentOwner: Owner | null): any {
             }
             return result;
           } finally {
+            activeHandlerOwner = prevOwner;
             parentOwner.schedule();
           }
         };
@@ -1357,8 +1411,21 @@ function shallowEqualProps(a: any, b: any): boolean {
 export interface ComponentHandle {
   fn: ComponentFn;
   key?: unknown;
+  readonly context?: Record<symbol, any>;
   update(nextProps: any): void;
   dispose(): void;
+}
+
+function deserializeStepError(raw: unknown): unknown {
+  if (raw && typeof raw === 'object' && 'message' in raw) {
+    const errObj = raw as { name?: string; message?: string; status?: number; code?: string };
+    const err = new Error(String(errObj.message ?? 'Step failed'));
+    if (errObj.name) err.name = errObj.name;
+    if (errObj.status !== undefined) (err as any).status = errObj.status;
+    if (errObj.code !== undefined) (err as any).code = errObj.code;
+    return err;
+  }
+  return raw;
 }
 
 export function mountComponent(
@@ -1370,6 +1437,7 @@ export function mountComponent(
   onError?: (err: unknown) => void,
   key?: unknown,
   parentContext: Record<symbol, any> | null = null,
+  initialReceipt?: ClaimReceipt,
 ): ComponentHandle {
   let claimRange: ClaimRange | undefined = claimTarget
     ? 'parent' in claimTarget
@@ -1385,6 +1453,9 @@ export function mountComponent(
   }
 
   const localContext: Record<symbol, any> = Object.create(parentContext);
+  if (claimRange && !claimRange.start && !claimRange.end) {
+    (claimRange.parent as any).__blokdCtx = localContext;
+  }
   let activeFn = initialFn;
   let currentProps = initialProps;
   let disposed = false;
@@ -1392,8 +1463,16 @@ export function mountComponent(
   let dirty = false;
   let scheduled = false;
   let gen: any = null;
+  let liveRender: LiveViewFn | null = null;
   let isAsync = false;
+  let usedStepsOrAsync = false;
+  let waitingSyncStep = false;
+  let asyncInteractive = false;
+  let wakeAsyncInteractive: (() => void) | null = null;
   let asyncRunId = 0;
+  let receiptSteps: readonly RecordedStepResult[] | undefined = initialReceipt?.steps;
+  let receiptIdx = 0;
+  let skipYieldsRemaining = initialReceipt?.skipYields ?? 0;
   let afterRender: (() => unknown)[] | undefined;
   let cleanups = new Set<() => void>();
   let ac = new AbortController();
@@ -1440,6 +1519,16 @@ export function mountComponent(
       [Symbol.iterator]() {
         return {
           next() {
+            return disposed || signal.aborted
+              ? { done: true, value: undefined }
+              : { done: false, value: currentProps };
+          },
+        };
+      },
+      [Symbol.asyncIterator]() {
+        asyncInteractive = true;
+        return {
+          async next() {
             return disposed || signal.aborted
               ? { done: true, value: undefined }
               : { done: false, value: currentProps };
@@ -1547,8 +1636,113 @@ export function mountComponent(
     }
   }
 
+  function driveSyncGen(initialValue: any, initialThrow = false, warnSingleReturn = false) {
+    let send = initialValue;
+    let throwing = initialThrow;
+    while (!disposed && gen) {
+      const out = throwing ? gen.throw(send) : gen.next(send);
+      throwing = false;
+      if (out.done) {
+        receiptSteps = undefined;
+        if (typeof out.value === 'function') {
+          liveRender = out.value as LiveViewFn;
+          gen = null;
+          applyResult(liveRender(currentProps));
+        } else if (out.value !== undefined) {
+          if (__DEV__ && warnSingleReturn && out.value !== null && !usedStepsOrAsync) {
+            console.warn(
+              `[Blokd] Generator component "${activeFn.name || 'anonymous'}" returned on its first render. ` +
+                `Wrap your yield in \`for (props of ctx) { yield ... }\` or \`return () => ...\` so it stays reactive.`,
+            );
+          }
+          applyResult(out.value);
+        }
+        return;
+      }
+
+      if (isStepEffect(out.value)) {
+        usedStepsOrAsync = true;
+        const desc = out.value[STEP];
+        if (receiptSteps && receiptIdx < receiptSteps.length) {
+          const entry = receiptSteps[receiptIdx++];
+          if ('error' in entry && entry.error !== undefined) {
+            send = deserializeStepError(entry.error);
+            throwing = true;
+          } else {
+            send = entry.value;
+          }
+          continue;
+        }
+        let stepRes: unknown;
+        try {
+          stepRes = desc.run(ac.signal);
+        } catch (syncStepErr) {
+          send = syncStepErr;
+          throwing = true;
+          continue;
+        }
+        if (stepRes && typeof (stepRes as PromiseLike<unknown>).then === 'function') {
+          waitingSyncStep = true;
+          const runId = ++asyncRunId;
+          const activeGen = gen;
+          void Promise.resolve(stepRes).then(
+            (resolvedVal) => {
+              if (disposed || runId !== asyncRunId || gen !== activeGen) return;
+              waitingSyncStep = false;
+              resumeSyncGen(resolvedVal, false);
+            },
+            (stepErr: any) => {
+              if (disposed || runId !== asyncRunId || gen !== activeGen) return;
+              waitingSyncStep = false;
+              if (stepErr?.name === 'AbortError' && ac.signal.aborted) return;
+              resumeSyncGen(stepErr, true);
+            },
+          );
+          return;
+        }
+        send = stepRes;
+        continue;
+      }
+
+      if (skipYieldsRemaining > 0) {
+        skipYieldsRemaining--;
+        send = currentProps;
+        continue;
+      }
+
+      receiptSteps = undefined;
+      applyResult(out.value);
+      return;
+    }
+  }
+
+  function resumeSyncGen(val: any, isThrow: boolean) {
+    if (disposed) return;
+    running = true;
+    clearDeps();
+    const prevObs = activeObserver;
+    const prevCtx = activeContextMap;
+    activeObserver = observer;
+    activeContextMap = localContext;
+    try {
+      driveSyncGen(val, isThrow, false);
+    } catch (err) {
+      afterRender = undefined;
+      if (onError) {
+        onError(err);
+        return;
+      }
+      console.error('[Blokd generator step error]', err);
+    } finally {
+      activeObserver = prevObs;
+      activeContextMap = prevCtx;
+      running = false;
+      if (dirty && !disposed) schedule();
+    }
+  }
+
   function stepSync() {
-    if (disposed || running) {
+    if (disposed || running || waitingSyncStep) {
       dirty = true;
       return;
     }
@@ -1561,30 +1755,32 @@ export function mountComponent(
     activeObserver = observer;
     activeContextMap = localContext;
     try {
+      if (liveRender) {
+        applyResult(liveRender(currentProps));
+        return;
+      }
       if (!gen) {
         const res = activeFn(currentProps, ctx);
         if (isAsyncComponentResult(res)) {
           gen = res;
           isAsync = true;
+          usedStepsOrAsync = true;
           void pumpAsync(++asyncRunId, res);
           return;
         }
         if (isSyncComponentResult(res)) {
           gen = res;
-          const out = gen.next(currentProps);
-          if (__DEV__ && out.done && out.value !== undefined && out.value !== null) {
-            console.warn(
-              `[Blokd] Generator component "${activeFn.name || 'anonymous'}" returned on its first render. ` +
-                `Wrap your yield in \`for (props of ctx) { yield ... }\` or \`for (;;) { yield ... }\` so it stays reactive.`,
-            );
-          }
-          if (!out.done || out.value !== undefined) applyResult(out.value);
+          driveSyncGen(currentProps, false, true);
+          return;
+        }
+        if (typeof res === 'function') {
+          liveRender = res as LiveViewFn;
+          applyResult(liveRender(currentProps));
           return;
         }
         applyResult(res);
       } else if (!isAsync) {
-        const out = gen.next(currentProps);
-        if (!out.done || out.value !== undefined) applyResult(out.value);
+        driveSyncGen(currentProps, false, false);
       }
     } catch (err) {
       afterRender = undefined;
@@ -1602,14 +1798,82 @@ export function mountComponent(
   }
 
   async function pumpAsync(runId: number, activeGen: any) {
+    let send: any = currentProps;
+    let throwing = false;
     try {
       while (!disposed && runId === asyncRunId && gen === activeGen) {
-        const out = await _runWithContext(localContext, () => activeGen.next(currentProps));
+        clearDeps();
+        const out = await _runWithContext(localContext, () => {
+          const prevObs = activeObserver;
+          activeObserver = observer;
+          try {
+            return throwing ? activeGen.throw(send) : activeGen.next(send);
+          } finally {
+            activeObserver = prevObs;
+          }
+        });
+        throwing = false;
+        send = currentProps;
         if (disposed || runId !== asyncRunId) break;
-        if (!out.done || out.value !== undefined) {
-          _runWithContext(localContext, () => applyResult(out.value));
+
+        if (out.done) {
+          receiptSteps = undefined;
+          if (typeof out.value === 'function') {
+            liveRender = out.value as LiveViewFn;
+            gen = null;
+            isAsync = false;
+            _runWithContext(localContext, () => {
+              const prevObs = activeObserver;
+              activeObserver = observer;
+              try {
+                applyResult(liveRender!(currentProps));
+              } finally {
+                activeObserver = prevObs;
+              }
+            });
+          } else if (out.value !== undefined) {
+            _runWithContext(localContext, () => applyResult(out.value));
+          }
+          break;
         }
-        if (out.done) break;
+
+        if (isStepEffect(out.value)) {
+          const desc = out.value[STEP];
+          if (receiptSteps && receiptIdx < receiptSteps.length) {
+            const entry = receiptSteps[receiptIdx++];
+            if ('error' in entry && entry.error !== undefined) {
+              send = deserializeStepError(entry.error);
+              throwing = true;
+            } else {
+              send = entry.value;
+            }
+            continue;
+          }
+          try {
+            send = await _runWithContext(localContext, () => desc.run(ac.signal));
+          } catch (stepErr: any) {
+            if (stepErr?.name === 'AbortError' && (disposed || runId !== asyncRunId)) return;
+            send = stepErr;
+            throwing = true;
+          }
+          continue;
+        }
+
+        if (skipYieldsRemaining > 0) {
+          skipYieldsRemaining--;
+          continue;
+        }
+
+        receiptSteps = undefined;
+        _runWithContext(localContext, () => applyResult(out.value));
+
+        if (asyncInteractive && !dirty && !disposed && runId === asyncRunId) {
+          await new Promise<void>((resolve) => {
+            wakeAsyncInteractive = resolve;
+          });
+          wakeAsyncInteractive = null;
+        }
+        dirty = false;
       }
     } catch (err: any) {
       if (runId === asyncRunId) afterRender = undefined;
@@ -1633,20 +1897,38 @@ export function mountComponent(
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      if (!disposed && dirty) stepSync();
+      if (disposed || !dirty) return;
+      if (isAsync && wakeAsyncInteractive) {
+        const wake = wakeAsyncInteractive;
+        wakeAsyncInteractive = null;
+        wake();
+        return;
+      }
+      if (!isAsync) stepSync();
     });
   }
 
   function teardownExecution() {
     afterRender = undefined;
     asyncRunId++;
+    waitingSyncStep = false;
+    asyncInteractive = false;
+    if (wakeAsyncInteractive) {
+      const wake = wakeAsyncInteractive;
+      wakeAsyncInteractive = null;
+      wake();
+    }
     clearDeps();
     ac.abort();
     if (gen && typeof gen.return === 'function') {
       runCleanup(() => gen.return());
     }
     gen = null;
+    liveRender = null;
     isAsync = false;
+    usedStepsOrAsync = false;
+    receiptSteps = undefined;
+    skipYieldsRemaining = 0;
     for (const cb of cleanups) runCleanup(cb);
     cleanups = new Set();
     ac = new AbortController();
@@ -1668,14 +1950,15 @@ export function mountComponent(
     });
   }
 
-  const handle = {
+  const handle: ComponentHandle = {
     fn: activeFn,
     key,
+    context: localContext,
     update(nextProps: any) {
       const prevProps = currentProps;
       currentProps = nextProps;
-      if (isAsync) {
-        // Restart async function* cleanly when props actually change (aborting prior fetches)
+      if (isAsync || usedStepsOrAsync) {
+        // Restart async / server-stepped generator cleanly when props actually change (aborting prior fetches)
         if (!shallowEqualProps(prevProps, nextProps)) {
           teardownExecution();
           stepSync();
@@ -1723,9 +2006,22 @@ export function render(view: View, container: Element): () => void {
 
 // Claim an existing SSR element in-place (used by revive.ts)
 export function claim(fn: ComponentFn, props: any, rootEl: Element): ComponentHandle {
+  const ancestorIsland = rootEl.parentElement?.closest?.('[data-blokd-src]') as any;
+  const parentCtx: Record<symbol, any> | null = ancestorIsland?.__blokdCtx ?? null;
   const route = rootEl.getAttribute('data-blokd-route');
-  const context = route ? { [routeContext.id]: JSON.parse(route) } : null;
-  return mountComponent(
+  const context = route
+    ? Object.assign(Object.create(parentCtx), { [routeContext.id]: JSON.parse(route) })
+    : parentCtx;
+
+  let receipt = customReceiptResolver?.(rootEl);
+  if (!receipt) {
+    const rawReceipt = rootEl.getAttribute('data-blokd-receipt');
+    if (rawReceipt) {
+      receipt = JSON.parse(rawReceipt) as ClaimReceipt;
+    }
+  }
+
+  const handle = mountComponent(
     fn,
     props,
     rootEl,
@@ -1734,7 +2030,10 @@ export function claim(fn: ComponentFn, props: any, rootEl: Element): ComponentHa
     undefined,
     undefined,
     context,
+    receipt,
   );
+  (rootEl as any).__blokdCtx = handle.context;
+  return handle;
 }
 
 // =============================================================================

@@ -9,12 +9,16 @@
 import {
   SLOT,
   COMP,
+  STEP,
   _runWithContext,
   _setAsyncContextStorage,
   isAttributeName,
   bindingSetter,
   isAsyncComponentResult,
   isSyncComponentResult,
+  isStepEffect,
+  type ClaimReceipt,
+  type RecordedStepResult,
   type SlotView,
   type View,
 } from './runtime.ts';
@@ -256,6 +260,13 @@ export function resolveIslandSrc(src: string, manifest?: RevivalManifest, base =
   return `${resolvedUrl}${exportSuffix}`;
 }
 
+export interface ReceiptCollector {
+  record(entry: ClaimReceipt): string;
+  emitInitialScript?(nonce?: string): string;
+  emitStreamScript?(rid: string, entry: ClaimReceipt, nonce?: string): string;
+  memoize?<T>(id: string, args: readonly unknown[], run: () => T | Promise<T>): T | Promise<T>;
+}
+
 export interface SSROptions {
   /** Automatically emit `<blokd-island>` wrappers & range anchors for exported generator components */
   revive?: boolean;
@@ -263,6 +274,8 @@ export interface SSROptions {
   manifest?: RevivalManifest;
   /** Public base URL prefix when resolving relative manifest entries (default: '/') */
   base?: string;
+  /** Optional State Receipt collector (e.g. `@fierst/c7t` deduplicated receipt table) */
+  receipts?: ReceiptCollector;
   /** @internal suppresses nested `<blokd-island>` wrappers inside an already-marked island */
   _inIsland?: boolean;
   /** @internal per-request tree-scoped Context prototype chain */
@@ -271,14 +284,53 @@ export interface SSROptions {
   _signal?: AbortSignal;
 }
 
+function serializeStepError(err: unknown): Record<string, unknown> {
+  if (err instanceof Error) {
+    const out: Record<string, unknown> = { name: err.name, message: err.message };
+    if ('status' in err && (err as any).status !== undefined) out.status = (err as any).status;
+    if ('code' in err && (err as any).code !== undefined) out.code = (err as any).code;
+    return out;
+  }
+  return { message: String(err) };
+}
+
+function isControlFlowSignal(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && (err as any).__c7tControlFlow === true);
+}
+
+function resolveViewResult(val: unknown, props: any, localCtx: Record<symbol, any>): View {
+  if (typeof val === 'function') {
+    return _runWithContext(localCtx, () => (val as (p: any) => View)(props));
+  }
+  return (val as View) ?? null;
+}
+
+function formatReceiptAttr(
+  steps: RecordedStepResult[],
+  skipYields: number,
+  opts: SSROptions,
+): string {
+  if (steps.length === 0 && skipYields === 0) return '';
+  const entry: ClaimReceipt = skipYields > 0 ? { steps, skipYields } : { steps };
+  if (opts.receipts) {
+    const rid = opts.receipts.record(entry);
+    return ` data-blokd-rid="${escapeHtml(rid)}"`;
+  }
+  return ` data-blokd-receipt="${escapeHtml(JSON.stringify(entry))}"`;
+}
+
 function makeSsrCtx(props: any, parentSignal?: AbortSignal) {
   const controller = new AbortController();
   const cleanups = new Set<() => unknown>();
   const abort = () => controller.abort();
   if (parentSignal?.aborted) abort();
   else parentSignal?.addEventListener('abort', abort, { once: true });
+  let enteredAsyncLoop = false;
   return {
     signal: controller.signal,
+    get enteredAsyncLoop() {
+      return enteredAsyncLoop;
+    },
     abort,
     refresh() {},
     afterRender() {},
@@ -328,6 +380,17 @@ function makeSsrCtx(props: any, parentSignal?: AbortSignal) {
         },
       };
     },
+    [Symbol.asyncIterator]() {
+      enteredAsyncLoop = true;
+      let used = false;
+      return {
+        async next() {
+          if (used) return { done: true, value: undefined };
+          used = true;
+          return { done: false, value: props };
+        },
+      };
+    },
   };
 }
 
@@ -368,15 +431,17 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
   if (typeof view !== 'object') return escapeHtml(view);
 
   if (COMP in view) {
-    let islandSrc = opts.revive && !opts._inIsland ? view.src : undefined;
+    const isBoundary = Boolean((view[COMP] as any).__blokdBoundary);
+    let islandSrc = !isBoundary && opts.revive && !opts._inIsland ? view.src : undefined;
     const localCtx: Record<symbol, any> = Object.create(opts._ctxMap ?? null);
     const childOpts: SSROptions = {
       ...opts,
-      _inIsland: islandSrc ? true : opts._inIsland,
+      _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
     };
 
     const ctx = makeSsrCtx(view.p);
+    const recordedSteps: RecordedStepResult[] = [];
 
     let renderFailure: unknown;
     let innerHtml = '';
@@ -391,23 +456,54 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
         innerHtml = '';
       } else if (isSyncComponentResult(res)) {
         try {
-          const out = _runWithContext(localCtx, () => res.next(view.p));
-          innerHtml = renderToString(out.value ?? null, childOpts);
+          let out = _runWithContext(localCtx, () => res.next(view.p));
+          while (!out.done && isStepEffect(out.value)) {
+            const desc = out.value[STEP];
+            let stepVal: unknown;
+            try {
+              stepVal = opts.receipts?.memoize
+                ? _runWithContext(localCtx, () =>
+                    opts.receipts!.memoize!(desc.id, desc.args, () => desc.run(ctx.signal)),
+                  )
+                : _runWithContext(localCtx, () => desc.run(ctx.signal));
+            } catch (stepErr) {
+              if (isControlFlowSignal(stepErr)) throw stepErr;
+              recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+              out = _runWithContext(localCtx, () => res.throw(stepErr));
+              continue;
+            }
+            if (stepVal && typeof (stepVal as PromiseLike<unknown>).then === 'function') {
+              throw new Error(
+                `[Blokd SSR] Async step "${desc.id}" requires renderToStringAsync() or renderToStream().`,
+              );
+            }
+            recordedSteps.push({ id: desc.id, value: stepVal });
+            out = _runWithContext(localCtx, () => res.next(stepVal));
+          }
+          const finalView = resolveViewResult(out.value, view.p, localCtx);
+          innerHtml = renderToString(finalView, childOpts);
         } finally {
           ctx.abort();
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
+        const finalView = resolveViewResult(res, view.p, localCtx);
         const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
-        if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
+        if (
+          !isBoundary &&
+          !childOpts._inIsland &&
+          opts.revive &&
+          ownerSrc &&
+          (typeof res === 'function' || needsClientOwner(finalView))
+        ) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
         }
-        innerHtml = renderToString(res, childOpts);
+        innerHtml = renderToString(finalView, childOpts);
       }
     } catch (err) {
       renderFailure = err;
-      if (typeof view.p?.fallback === 'function') {
+      if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
         innerHtml = renderToString(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -421,7 +517,8 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
+      const receiptAttr = formatReceiptAttr(recordedSteps, 0, opts);
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}${receiptAttr}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }
@@ -436,7 +533,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
 }
 
 // =============================================================================
-// 2. Async SSR (`renderToStringAsync`) — Awaits `async function*` Components
+// 2. Async SSR (`renderToStringAsync`) — Awaits `async function*` & `STEP`s
 // =============================================================================
 let alsReady = false;
 let alsInitPromise: Promise<void> | null = null;
@@ -463,6 +560,20 @@ function ensureAsyncContextStorage(): Promise<void> {
   return alsInitPromise;
 }
 
+async function runStepAsync(
+  desc: { id: string; args: readonly unknown[]; run: (signal: AbortSignal) => unknown },
+  signal: AbortSignal,
+  localCtx: Record<symbol, any>,
+  opts: SSROptions,
+): Promise<unknown> {
+  if (opts.receipts?.memoize) {
+    return _runWithContext(localCtx, () =>
+      opts.receipts!.memoize!(desc.id, desc.args, () => desc.run(signal)),
+    );
+  }
+  return _runWithContext(localCtx, () => desc.run(signal));
+}
+
 export async function renderToStringAsync(view: View, opts: SSROptions = {}): Promise<string> {
   if (!alsReady) await ensureAsyncContextStorage();
   opts._signal?.throwIfAborted();
@@ -474,53 +585,106 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
   if (typeof view !== 'object') return escapeHtml(view);
 
   if (COMP in view) {
-    let islandSrc = opts.revive && !opts._inIsland ? view.src : undefined;
+    const isBoundary = Boolean((view[COMP] as any).__blokdBoundary);
+    let islandSrc = !isBoundary && opts.revive && !opts._inIsland ? view.src : undefined;
     const localCtx: Record<symbol, any> = Object.create(opts._ctxMap ?? null);
     const childOpts: SSROptions = {
       ...opts,
-      _inIsland: islandSrc ? true : opts._inIsland,
+      _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
     };
 
     const ctx = makeSsrCtx(view.p, opts._signal);
+    const recordedSteps: RecordedStepResult[] = [];
+    let yieldedViewCount = 0;
 
     let renderFailure: unknown;
     let innerHtml = '';
     try {
       const res = _runWithContext(localCtx, () => view[COMP](view.p, ctx));
       if (isAsyncComponentResult(res)) {
-        let lastView: View = null;
+        let lastRaw: unknown = null;
+        let send: any = view.p;
+        let throwing = false;
         try {
           while (true) {
             ctx.signal.throwIfAborted();
-            const out = await _runWithContext(localCtx, () => res.next(view.p));
-            if (!out.done || out.value !== undefined) lastView = out.value ?? null;
-            if (out.done) break;
+            const out = await _runWithContext(localCtx, () =>
+              throwing ? res.throw(send) : res.next(send),
+            );
+            throwing = false;
+            send = view.p;
+            if (out.done) {
+              if (out.value !== undefined) {
+                lastRaw = out.value;
+                yieldedViewCount++;
+              }
+              break;
+            }
+            if (isStepEffect(out.value)) {
+              const desc = out.value[STEP];
+              try {
+                const stepVal = await runStepAsync(desc, ctx.signal, localCtx, opts);
+                recordedSteps.push({ id: desc.id, value: stepVal });
+                send = stepVal;
+              } catch (stepErr) {
+                if (isControlFlowSignal(stepErr)) throw stepErr;
+                recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+                send = stepErr;
+                throwing = true;
+              }
+              continue;
+            }
+            lastRaw = out.value ?? null;
+            yieldedViewCount++;
           }
-          innerHtml = await renderToStringAsync(lastView, childOpts);
+          const finalView = resolveViewResult(lastRaw, view.p, localCtx);
+          innerHtml = await renderToStringAsync(finalView, childOpts);
         } finally {
           ctx.abort();
           if (typeof res.return === 'function') await res.return(undefined);
         }
       } else if (isSyncComponentResult(res)) {
         try {
-          const out = _runWithContext(localCtx, () => res.next(view.p));
-          innerHtml = await renderToStringAsync(out.value ?? null, childOpts);
+          let out = _runWithContext(localCtx, () => res.next(view.p));
+          while (!out.done && isStepEffect(out.value)) {
+            ctx.signal.throwIfAborted();
+            const desc = out.value[STEP];
+            try {
+              const stepVal = await runStepAsync(desc, ctx.signal, localCtx, opts);
+              recordedSteps.push({ id: desc.id, value: stepVal });
+              out = _runWithContext(localCtx, () => res.next(stepVal));
+            } catch (stepErr) {
+              if (isControlFlowSignal(stepErr)) throw stepErr;
+              recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+              out = _runWithContext(localCtx, () => res.throw(stepErr));
+            }
+          }
+          const finalView = resolveViewResult(out.value, view.p, localCtx);
+          yieldedViewCount = 1;
+          innerHtml = await renderToStringAsync(finalView, childOpts);
         } finally {
           ctx.abort();
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
+        const finalView = resolveViewResult(res, view.p, localCtx);
         const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
-        if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
+        if (
+          !isBoundary &&
+          !childOpts._inIsland &&
+          opts.revive &&
+          ownerSrc &&
+          (typeof res === 'function' || needsClientOwner(finalView))
+        ) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
         }
-        innerHtml = await renderToStringAsync(res, childOpts);
+        innerHtml = await renderToStringAsync(finalView, childOpts);
       }
     } catch (err) {
       renderFailure = err;
-      if (typeof view.p?.fallback === 'function') {
+      if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
         innerHtml = await renderToStringAsync(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -534,7 +698,9 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
+      const skipYields = yieldedViewCount > 1 ? yieldedViewCount - 1 : 0;
+      const receiptAttr = formatReceiptAttr(recordedSteps, skipYields, opts);
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}${receiptAttr}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }
@@ -565,6 +731,7 @@ export interface DocumentOptions {
   revive?: boolean;
   manifest?: RevivalManifest;
   base?: string;
+  receipts?: ReceiptCollector;
 }
 
 function inlineJson(value: unknown): string {
@@ -595,8 +762,14 @@ function buildReviveScript(opts: DocumentOptions): string {
 /** Render an Blokd view into a complete HTML5 document with automatic Lazy Revival. */
 export function renderDocument(view: View, opts: DocumentOptions = {}): string {
   const revive = opts.revive ?? true;
-  const body = renderToString(view, { revive, manifest: opts.manifest, base: opts.base });
-  return `${buildDocOpen(opts)}${body}</div>${buildReviveScript(opts)}</body></html>`;
+  const body = renderToString(view, {
+    revive,
+    manifest: opts.manifest,
+    base: opts.base,
+    receipts: opts.receipts,
+  });
+  const receiptScript = opts.receipts?.emitInitialScript?.(opts.nonce) ?? '';
+  return `${buildDocOpen(opts)}${body}</div>${receiptScript}${buildReviveScript(opts)}</body></html>`;
 }
 
 /** Return a Web-Standard HTML Response (works in Cloudflare workerd or any Fetch-based server). */
@@ -615,11 +788,20 @@ interface StreamTracker {
   emit(chunk: string): void;
 }
 
-function buildSwapChunk(id: number, finalHtml: string, nonce?: string): string {
+function buildSwapChunk(
+  id: number,
+  finalHtml: string,
+  nonce?: string,
+  islandAttrPatch?: { attr: string; value: string; extraScript?: string },
+): string {
+  const patchJs = islandAttrPatch
+    ? `var isl=b.closest("[data-blokd-src]");if(isl)isl.setAttribute(${inlineJson(islandAttrPatch.attr)},${inlineJson(islandAttrPatch.value)});`
+    : '';
   return (
+    `${islandAttrPatch?.extraScript ?? ''}` +
     `<template id="blokd-t-${id}">${finalHtml}</template>` +
     `<script${scriptNonce(nonce)}>(function(){var b=document.getElementById("blokd-b-${id}"),t=document.getElementById("blokd-t-${id}");` +
-    `if(b&&t){b.replaceWith(t.content);t.remove();}var s=document.currentScript;if(s)s.remove();})()</script>`
+    `if(b&&t){${patchJs}b.replaceWith(t.content);t.remove();}var s=document.currentScript;if(s)s.remove();})()</script>`
   );
 }
 
@@ -638,49 +820,122 @@ async function renderStreamNode(
   if (typeof view !== 'object') return escapeHtml(view);
 
   if (COMP in view) {
-    let islandSrc = opts.revive && !opts._inIsland ? view.src : undefined;
+    const isBoundary = Boolean((view[COMP] as any).__blokdBoundary);
+    let islandSrc = !isBoundary && opts.revive && !opts._inIsland ? view.src : undefined;
     const localCtx: Record<symbol, any> = Object.create(opts._ctxMap ?? null);
     const childOpts: SSROptions = {
       ...opts,
-      _inIsland: islandSrc ? true : opts._inIsland,
+      _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
     };
 
     const ctx = makeSsrCtx(view.p, tracker.signal);
     let deferredCleanup = false;
     let iterator: AsyncGenerator | undefined;
+    const recordedSteps: RecordedStepResult[] = [];
+    let inlineSkipYields = 0;
 
     let renderFailure: unknown;
     let innerHtml = '';
     try {
       const res = _runWithContext(localCtx, () => view[COMP](view.p, ctx));
       if (isAsyncComponentResult(res)) {
-        // Pull the first yielded view immediately (loading skeleton) for fast TTFB
         iterator = res;
-        const first = await _runWithContext(localCtx, () => res.next(view.p));
-        if (first.done) {
-          innerHtml = await renderStreamNode(first.value ?? null, childOpts, tracker);
+        let first = await _runWithContext(localCtx, () => res.next(view.p));
+        while (!first.done && isStepEffect(first.value)) {
+          ctx.signal.throwIfAborted();
+          const desc = first.value[STEP];
+          try {
+            const stepVal = await runStepAsync(desc, ctx.signal, localCtx, opts);
+            recordedSteps.push({ id: desc.id, value: stepVal });
+            first = await _runWithContext(localCtx, () => res.next(stepVal));
+          } catch (stepErr) {
+            if (isControlFlowSignal(stepErr)) throw stepErr;
+            recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+            first = await _runWithContext(localCtx, () => res.throw(stepErr));
+          }
+        }
+
+        if (first.done || ctx.enteredAsyncLoop) {
+          const finalView = resolveViewResult(first.value, view.p, localCtx);
+          innerHtml = await renderStreamNode(finalView, childOpts, tracker);
         } else {
+          // Pull the first yielded view immediately (loading skeleton) for fast TTFB
           const id = tracker.nextId();
-          const fallbackHtml = await renderStreamNode(first.value ?? null, childOpts, tracker);
+          const fallbackHtml = await renderStreamNode(
+            resolveViewResult(first.value, view.p, localCtx),
+            childOpts,
+            tracker,
+          );
           innerHtml = `<blokd-b id="blokd-b-${id}">${fallbackHtml}</blokd-b>`;
 
           // Pump the remaining async yields out-of-order and stream swap script on completion
           deferredCleanup = true;
+          const isOwnIsland = Boolean(islandSrc);
           const task = (async () => {
-            let lastView: View = first.value;
+            let lastRaw: unknown = first.value;
+            let yieldedCount = 1;
+            let send: any = view.p;
+            let throwing = false;
             try {
               while (!ctx.signal.aborted) {
-                const step = await _runWithContext(localCtx, () => res.next(view.p));
-                if (!step.done || step.value !== undefined) lastView = step.value ?? null;
-                if (step.done) break;
+                const step = await _runWithContext(localCtx, () =>
+                  throwing ? res.throw(send) : res.next(send),
+                );
+                throwing = false;
+                send = view.p;
+                if (step.done) {
+                  if (step.value !== undefined) {
+                    lastRaw = step.value;
+                    yieldedCount++;
+                  }
+                  break;
+                }
+                if (isStepEffect(step.value)) {
+                  const desc = step.value[STEP];
+                  try {
+                    const stepVal = await runStepAsync(desc, ctx.signal, localCtx, opts);
+                    recordedSteps.push({ id: desc.id, value: stepVal });
+                    send = stepVal;
+                  } catch (stepErr) {
+                    if (isControlFlowSignal(stepErr)) throw stepErr;
+                    recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+                    send = stepErr;
+                    throwing = true;
+                  }
+                  continue;
+                }
+                lastRaw = step.value ?? null;
+                yieldedCount++;
               }
               if (ctx.signal.aborted) return;
-              const resolvedHtml = await renderToStringAsync(lastView, childOpts);
-              tracker.emit(buildSwapChunk(id, resolvedHtml, tracker.nonce));
+              const resolvedHtml = await renderToStringAsync(
+                resolveViewResult(lastRaw, view.p, localCtx),
+                childOpts,
+              );
+              let patch: { attr: string; value: string; extraScript?: string } | undefined;
+              const skipYields = yieldedCount > 1 ? yieldedCount - 1 : 0;
+              if (isOwnIsland && (recordedSteps.length > 0 || skipYields > 0)) {
+                const entry: ClaimReceipt =
+                  skipYields > 0 ? { steps: recordedSteps, skipYields } : { steps: recordedSteps };
+                if (opts.receipts) {
+                  const rid = opts.receipts.record(entry);
+                  patch = {
+                    attr: 'data-blokd-rid',
+                    value: rid,
+                    extraScript: opts.receipts.emitStreamScript?.(rid, entry, tracker.nonce),
+                  };
+                } else {
+                  patch = {
+                    attr: 'data-blokd-receipt',
+                    value: JSON.stringify(entry),
+                  };
+                }
+              }
+              tracker.emit(buildSwapChunk(id, resolvedHtml, tracker.nonce, patch));
             } catch (err) {
               renderFailure = err;
-              if (typeof view.p?.fallback === 'function') {
+              if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
                 const errHtml = await renderToStringAsync(
                   _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
                   childOpts,
@@ -702,23 +957,44 @@ async function renderStreamNode(
         }
       } else if (isSyncComponentResult(res)) {
         try {
-          const out = _runWithContext(localCtx, () => res.next(view.p));
-          innerHtml = await renderStreamNode(out.value ?? null, childOpts, tracker);
+          let out = _runWithContext(localCtx, () => res.next(view.p));
+          while (!out.done && isStepEffect(out.value)) {
+            ctx.signal.throwIfAborted();
+            const desc = out.value[STEP];
+            try {
+              const stepVal = await runStepAsync(desc, ctx.signal, localCtx, opts);
+              recordedSteps.push({ id: desc.id, value: stepVal });
+              out = _runWithContext(localCtx, () => res.next(stepVal));
+            } catch (stepErr) {
+              if (isControlFlowSignal(stepErr)) throw stepErr;
+              recordedSteps.push({ id: desc.id, error: serializeStepError(stepErr) });
+              out = _runWithContext(localCtx, () => res.throw(stepErr));
+            }
+          }
+          const finalView = resolveViewResult(out.value, view.p, localCtx);
+          innerHtml = await renderStreamNode(finalView, childOpts, tracker);
         } finally {
           ctx.abort();
           if (typeof res.return === 'function') res.return(undefined);
         }
       } else {
+        const finalView = resolveViewResult(res, view.p, localCtx);
         const ownerSrc = (view[COMP] as any).__blokdOwnerSrc;
-        if (!childOpts._inIsland && opts.revive && ownerSrc && needsClientOwner(res)) {
+        if (
+          !isBoundary &&
+          !childOpts._inIsland &&
+          opts.revive &&
+          ownerSrc &&
+          (typeof res === 'function' || needsClientOwner(finalView))
+        ) {
           islandSrc = ownerSrc;
           childOpts._inIsland = true;
         }
-        innerHtml = await renderStreamNode(res, childOpts, tracker);
+        innerHtml = await renderStreamNode(finalView, childOpts, tracker);
       }
     } catch (err) {
       renderFailure = err;
-      if (typeof view.p?.fallback === 'function') {
+      if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
         innerHtml = await renderStreamNode(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -740,7 +1016,10 @@ async function renderStreamNode(
 
     if (islandSrc) {
       const resolvedSrc = resolveIslandSrc(islandSrc, opts.manifest, opts.base);
-      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}>${innerHtml}</blokd-island>`;
+      const receiptAttr = deferredCleanup
+        ? ''
+        : formatReceiptAttr(recordedSteps, inlineSkipYields, opts);
+      return `<blokd-island data-blokd-src="${escapeHtml(resolvedSrc)}"${serializeProps(view.p, localCtx, opts)}${receiptAttr}>${innerHtml}</blokd-island>`;
     }
     return innerHtml;
   }
@@ -793,12 +1072,21 @@ export function renderToStream(view: View, opts: DocumentOptions = {}): Readable
       try {
         const body = await renderStreamNode(
           view,
-          { revive, manifest: opts.manifest, base: opts.base, _signal: lifetime.signal },
+          {
+            revive,
+            manifest: opts.manifest,
+            base: opts.base,
+            receipts: opts.receipts,
+            _signal: lifetime.signal,
+          },
           tracker,
         );
         if (lifetime.signal.aborted) return;
+        const receiptScript = opts.receipts?.emitInitialScript?.(opts.nonce) ?? '';
         controller.enqueue(
-          encoder.encode(`${buildDocOpen(opts)}${body}</div>${buildReviveScript(opts)}`),
+          encoder.encode(
+            `${buildDocOpen(opts)}${body}</div>${receiptScript}${buildReviveScript(opts)}`,
+          ),
         );
 
         shellSent = true;
