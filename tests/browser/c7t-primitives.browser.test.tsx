@@ -224,4 +224,40 @@ describe('c7t core primitives in browser', () => {
     await flush();
     expect(innerIsland.querySelector('.who')!.textContent).toBe('Signed Out');
   });
+
+  it('keeps props.x reactive inside return () => <JSX /> across parent updates while preserving local let state', async () => {
+    function CounterBadge(props: { label: string }) {
+      let clicks = 0;
+      return () => (
+        <button class="badge" onClick={() => clicks++}>
+          {props.label}:{clicks}
+        </button>
+      );
+    }
+
+    function Parent() {
+      let label = 'Alpha';
+      return () => (
+        <div>
+          <button class="rename" onClick={() => (label = 'Beta')}>
+            Rename
+          </button>
+          <CounterBadge label={label} />
+        </div>
+      );
+    }
+
+    dispose = render(<Parent />, root);
+    const badge = root.querySelector<HTMLButtonElement>('.badge')!;
+    expect(badge.textContent).toBe('Alpha:0');
+
+    badge.click();
+    await flush();
+    expect(badge.textContent).toBe('Alpha:1');
+
+    root.querySelector<HTMLButtonElement>('.rename')!.click();
+    await flush();
+    // Updated `props.label` read automatically without `(nextProps) =>`, and `clicks` stayed `1`!
+    expect(badge.textContent).toBe('Beta:1');
+  });
 });

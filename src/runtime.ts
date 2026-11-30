@@ -1458,6 +1458,34 @@ export function mountComponent(
   }
   let activeFn = initialFn;
   let currentProps = initialProps;
+  const liveProps = new Proxy(Object.create(null), {
+    get(_target, prop) {
+      const p = currentProps;
+      return p != null ? p[prop] : undefined;
+    },
+    has(_target, prop) {
+      const p = currentProps;
+      return p != null && typeof p === 'object' ? prop in p : false;
+    },
+    ownKeys() {
+      const p = currentProps;
+      return p != null && typeof p === 'object' ? Reflect.ownKeys(p) : [];
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      const p = currentProps;
+      if (p != null && typeof p === 'object' && Object.hasOwn(p, prop)) {
+        return {
+          configurable: true,
+          enumerable: true,
+          writable: false,
+          value: p[prop],
+        };
+      }
+      return undefined;
+    },
+  });
+  const getInitialCallProps = () =>
+    currentProps != null && typeof currentProps === 'object' ? liveProps : currentProps;
   let disposed = false;
   let running = false;
   let dirty = false;
@@ -1760,7 +1788,7 @@ export function mountComponent(
         return;
       }
       if (!gen) {
-        const res = activeFn(currentProps, ctx);
+        const res = activeFn(getInitialCallProps(), ctx);
         if (isAsyncComponentResult(res)) {
           gen = res;
           isAsync = true;
