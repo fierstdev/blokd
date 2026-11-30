@@ -513,7 +513,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
         throw err;
       }
     } finally {
-      ctx.dispose(false, renderFailure);
+      void ctx.dispose(false, renderFailure);
     }
 
     if (islandSrc) {

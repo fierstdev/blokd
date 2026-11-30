@@ -4,7 +4,7 @@ All notable changes to **Blokd** are documented in this file. The format follows
 
 ---
 
-## [1.3.0-beta.1] - 2026-11-29
+## [1.3.0] - 2026-11-30
 
 - **Live Render Closure Shorthand (`return () => <JSX />`) & Live `props` Proxy:** `function`, `function*`, and `async function*` components can now `return (props) => <JSX />` directly for single-view reactive state without `for (props of ctx)` boilerplate. `mountComponent()` wraps the initial `props` object in a lightweight read-through `Proxy` so `props.x` inside returned closures always reads the latest parent props across updates. Exported plain functions returning closures are automatically promoted to revivable SSR islands.
 - **Interactive Async Context Loop (`for await (props of ctx)`):** `Ctx<P>` now implements `[Symbol.asyncIterator]()`, allowing `async function*` components to suspend cleanly between interactive renders on the client while exiting automatically after the initial resolved pass during SSR.

@@ -1,10 +1,10 @@
-# Blokd 1.3.0-beta.1
+# Blokd 1.3.0
 
 When writing Blokd components, NEVER use React hooks. Keep local state in plain `let` variables inside `function*` and return a reactive view closure `return () => (<JSX />)` (where `props` is a live read-through Proxy and `ctx.onCleanup()` registers teardown), or iterate `for (props of ctx) { yield <JSX />; }` when branching across multi-phase lifecycles or delegating interactive sub-flows with `yield*`. DOM event handlers schedule a refresh automatically; external subscriptions can call `ctx.refresh()`.
 
 Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.
 
-This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.3.0-beta.1/docs/README.md).
+This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.3.0/docs/README.md).
 
 # 01. Getting Started with Blokd (Vite+)
 
@@ -183,7 +183,7 @@ export function* Counter(
 
 ### Multi-Phase Generator Loops (`for (props of ctx) { yield ... }`)
 
-When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](https://github.com/fierstdev/blokd/blob/v1.3.0-beta.1/docs/guides/03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
+When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](https://github.com/fierstdev/blokd/blob/v1.3.0/docs/guides/03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
 
 ```tsx
 export function* SteppingCounter(
