@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const BIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(BIN_DIR, '../template');
+const BLOKD_VERSION = JSON.parse(
+  fs.readFileSync(path.resolve(BIN_DIR, '../package.json'), 'utf-8'),
+).version;
 
 export function scaffoldProject(targetName, cwd = process.cwd(), options = {}) {
   const cleanName = (targetName || 'my-blokd-app').trim();
@@ -47,6 +50,14 @@ export function scaffoldProject(targetName, cwd = process.cwd(), options = {}) {
   };
 
   copyDir(TEMPLATE_DIR, targetDir);
+  const pkgPath = path.join(targetDir, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+    if (pkg.dependencies?.['@fierst/blokd']) {
+      pkg.dependencies['@fierst/blokd'] = `^${BLOKD_VERSION}`;
+      fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8');
+    }
+  }
   return { targetDir, pkgName, created };
 }
 

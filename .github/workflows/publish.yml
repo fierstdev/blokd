@@ -107,7 +107,9 @@ jobs:
         id: dist_tag
         run: |
           PKG_VER="$(node -p "require('./package.json').version")"
-          if [[ "$PKG_VER" == *-* ]]; then
+          if [[ "$PKG_VER" == *-beta* ]]; then
+            echo "tag=beta" >> "$GITHUB_OUTPUT"
+          elif [[ "$PKG_VER" == *-* ]]; then
             echo "tag=next" >> "$GITHUB_OUTPUT"
           else
             echo "tag=latest" >> "$GITHUB_OUTPUT"
