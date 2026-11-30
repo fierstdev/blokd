@@ -728,7 +728,8 @@ export interface DocumentOptions {
   /** Browser module exporting installRevival. Overrides the production manifest. */
   revivalUrl?: string;
   runtimeUrl?: string;
-  revive?: boolean;
+  /** `true` (default) always includes loader; `'auto'` omits loader script when 0 islands rendered; `false` disables islands. */
+  revive?: boolean | 'auto';
   manifest?: RevivalManifest;
   base?: string;
   receipts?: ReceiptCollector;
@@ -761,15 +762,18 @@ function buildReviveScript(opts: DocumentOptions): string {
 
 /** Render an Blokd view into a complete HTML5 document with automatic Lazy Revival. */
 export function renderDocument(view: View, opts: DocumentOptions = {}): string {
-  const revive = opts.revive ?? true;
+  const reviveMode = opts.revive ?? true;
+  const enableIslands = reviveMode !== false;
   const body = renderToString(view, {
-    revive,
+    revive: enableIslands,
     manifest: opts.manifest,
     base: opts.base,
     receipts: opts.receipts,
   });
   const receiptScript = opts.receipts?.emitInitialScript?.(opts.nonce) ?? '';
-  return `${buildDocOpen(opts)}${body}</div>${receiptScript}${buildReviveScript(opts)}</body></html>`;
+  const shouldEmitLoader = reviveMode === 'auto' ? body.includes('<blokd-island') : enableIslands;
+  const loaderScript = shouldEmitLoader ? buildReviveScript({ ...opts, revive: true }) : '';
+  return `${buildDocOpen(opts)}${body}</div>${receiptScript}${loaderScript}</body></html>`;
 }
 
 /** Return a Web-Standard HTML Response (works in Cloudflare workerd or any Fetch-based server). */
@@ -1041,7 +1045,8 @@ async function renderStreamNode(
  */
 export function renderToStream(view: View, opts: DocumentOptions = {}): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
-  const revive = opts.revive ?? true;
+  const reviveMode = opts.revive ?? true;
+  const enableIslands = reviveMode !== false;
 
   const lifetime = new AbortController();
   return new ReadableStream<Uint8Array>({
@@ -1073,7 +1078,7 @@ export function renderToStream(view: View, opts: DocumentOptions = {}): Readable
         const body = await renderStreamNode(
           view,
           {
-            revive,
+            revive: enableIslands,
             manifest: opts.manifest,
             base: opts.base,
             receipts: opts.receipts,
@@ -1083,10 +1088,13 @@ export function renderToStream(view: View, opts: DocumentOptions = {}): Readable
         );
         if (lifetime.signal.aborted) return;
         const receiptScript = opts.receipts?.emitInitialScript?.(opts.nonce) ?? '';
+        const hasEarlyIsland =
+          body.includes('<blokd-island') || earlyChunks.some((c) => c.includes('<blokd-island'));
+        const emitLoaderEarly =
+          reviveMode === 'auto' ? hasEarlyIsland || pending.length > 0 : enableIslands;
+        const loaderScript = emitLoaderEarly ? buildReviveScript({ ...opts, revive: true }) : '';
         controller.enqueue(
-          encoder.encode(
-            `${buildDocOpen(opts)}${body}</div>${receiptScript}${buildReviveScript(opts)}`,
-          ),
+          encoder.encode(`${buildDocOpen(opts)}${body}</div>${receiptScript}${loaderScript}`),
         );
 
         shellSent = true;

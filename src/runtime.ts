@@ -55,11 +55,23 @@ export interface ClaimReceipt {
 
 export type ReceiptResolver = (rootEl: Element) => ClaimReceipt | undefined;
 
+export type StepCacheHit =
+  | { readonly hit: true; readonly value: unknown; readonly error?: never }
+  | { readonly hit: true; readonly error: unknown; readonly value?: never };
+
+export type StepCacheResolver = (id: string, args: readonly unknown[]) => StepCacheHit | undefined;
+
 let customReceiptResolver: ReceiptResolver | null = null;
+let customStepCacheResolver: StepCacheResolver | null = null;
 
 /** @internal Register a custom receipt lookup (e.g. `@fierst/c7t` `$ref`-deduplicated receipt store). */
 export function _setReceiptResolver(resolver: ReceiptResolver | null): void {
   customReceiptResolver = resolver;
+}
+
+/** @internal Register a synchronous step cache lookup (e.g. `@fierst/c7t` SSG `__c7t.json` sidecar cache). */
+export function _setStepCacheResolver(resolver: StepCacheResolver | null): void {
+  customStepCacheResolver = resolver;
 }
 
 export interface Context<T> {
@@ -1692,12 +1704,34 @@ export function mountComponent(
         usedStepsOrAsync = true;
         const desc = out.value[STEP];
         if (receiptSteps && receiptIdx < receiptSteps.length) {
-          const entry = receiptSteps[receiptIdx++];
-          if ('error' in entry && entry.error !== undefined) {
-            send = deserializeStepError(entry.error);
+          const entry = receiptSteps[receiptIdx];
+          if (entry.id !== desc.id) {
+            if (__DEV__) {
+              console.warn(
+                `[Blokd] Receipt step mismatch in "${activeFn.name || 'Component'}": ` +
+                  `SSR recorded "${entry.id}", but client replay called "${desc.id}". ` +
+                  `Avoid non-deterministic branching (window checks, Math.random, Date.now) before initial render. Falling back to live execution.`,
+              );
+            }
+            receiptSteps = undefined;
+          } else {
+            receiptIdx++;
+            if ('error' in entry && entry.error !== undefined) {
+              send = deserializeStepError(entry.error);
+              throwing = true;
+            } else {
+              send = entry.value;
+            }
+            continue;
+          }
+        }
+        const cached = customStepCacheResolver?.(desc.id, desc.args);
+        if (cached?.hit) {
+          if ('error' in cached && cached.error !== undefined) {
+            send = deserializeStepError(cached.error);
             throwing = true;
           } else {
-            send = entry.value;
+            send = cached.value;
           }
           continue;
         }
@@ -1868,12 +1902,34 @@ export function mountComponent(
         if (isStepEffect(out.value)) {
           const desc = out.value[STEP];
           if (receiptSteps && receiptIdx < receiptSteps.length) {
-            const entry = receiptSteps[receiptIdx++];
-            if ('error' in entry && entry.error !== undefined) {
-              send = deserializeStepError(entry.error);
+            const entry = receiptSteps[receiptIdx];
+            if (entry.id !== desc.id) {
+              if (__DEV__) {
+                console.warn(
+                  `[Blokd] Receipt step mismatch in "${activeFn.name || 'Component'}": ` +
+                    `SSR recorded "${entry.id}", but client replay called "${desc.id}". ` +
+                    `Avoid non-deterministic branching (window checks, Math.random, Date.now) before initial render. Falling back to live execution.`,
+                );
+              }
+              receiptSteps = undefined;
+            } else {
+              receiptIdx++;
+              if ('error' in entry && entry.error !== undefined) {
+                send = deserializeStepError(entry.error);
+                throwing = true;
+              } else {
+                send = entry.value;
+              }
+              continue;
+            }
+          }
+          const cached = customStepCacheResolver?.(desc.id, desc.args);
+          if (cached?.hit) {
+            if ('error' in cached && cached.error !== undefined) {
+              send = deserializeStepError(cached.error);
               throwing = true;
             } else {
-              send = entry.value;
+              send = cached.value;
             }
             continue;
           }
