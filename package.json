@@ -82,10 +82,15 @@
     },
     "./create": "./bin/create.mjs"
   },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
+    "prepack": "vp pack",
     "pack": "vp pack",
     "test": "vp test",
     "check": "vp check",
