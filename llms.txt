@@ -1,6 +1,6 @@
 # Blokd 1.3.0-beta.1
 
-When writing Blokd components, NEVER use React hooks. Keep local state in a generator, receive fresh props with for (props of ctx), and delegate interactive steps with yield*. DOM event handlers schedule a refresh. External subscriptions can call ctx.refresh() and use ctx.onCleanup() to unsubscribe.
+When writing Blokd components, NEVER use React hooks. Keep local state in plain `let` variables inside `function*` and return a reactive view closure `return () => (<JSX />)` (where `props` is a live read-through Proxy and `ctx.onCleanup()` registers teardown), or iterate `for (props of ctx) { yield <JSX />; }` when branching across multi-phase lifecycles or delegating interactive sub-flows with `yield*`. DOM event handlers schedule a refresh automatically; external subscriptions can call `ctx.refresh()`.
 
 Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.
 
@@ -139,7 +139,7 @@ export function Badge({ text, tone = 'neutral' }: { text: string; tone?: string 
 
 ## 2. Stateful Components (`function*`)
 
-Add `*` to turn any function into a stateful component. Everything **before** `for (props of ctx)` runs once; everything **inside** runs on each update:
+Add `*` to turn any function into a stateful component. Everything **before** `return () => (...)` runs once during setup; the returned render closure runs on every event, prop change, or shared `signal()` update:
 
 ```tsx
 import { type Ctx } from '@fierst/blokd';
@@ -151,54 +151,62 @@ export function* Counter(
   // Setup (runs once)
   let count = props.start ?? 0;
 
-  try {
-    // Render loop (runs on every event, prop change, or shared signal update)
-    for (props of ctx) {
-      const doubled = count * 2; // Always fresh — no computed() needed!
-
-      if (count < 0) {
-        yield <p>Count went negative!</p>;
-        continue;
-      }
-
-      yield (
-        <button onClick={() => count++}>
-          {props.label ?? 'Clicks'}: {count} (2× = {doubled})
-        </button>
-      );
-    }
-  } finally {
-    // Teardown (runs automatically when unmounted via gen.return())
+  // Optional teardown (runs automatically when unmounted)
+  ctx.onCleanup(() => {
     console.log('Counter unmounted');
-  }
+  });
+
+  // Live render closure — `props` is a read-through Proxy so `props.label` is always fresh!
+  return () => {
+    const doubled = count * 2; // Always fresh — no computed() needed!
+
+    if (count < 0) {
+      return <p>Count went negative!</p>;
+    }
+
+    return (
+      <button onClick={() => count++}>
+        {props.label ?? 'Clicks'}: {count} (2× = {doubled})
+      </button>
+    );
+  };
 }
 ```
 
 ### Why There Is No Stale-Closure or Thunk Tax
 
 - **No `()` or `.value`:** `count` is a native `number`.
-- **No `() =>` thunks:** `disabled={!draft.trim()}` is evaluated directly on each yield, and the slot runtime diffs only the flat array of dynamic values.
+- **Live `props` Proxy:** Reading `props.label` inside `return () => (...)` always reads the latest parent prop value without manual synchronization.
+- **No per-attribute `() =>` thunks:** `disabled={!draft.trim()}` is evaluated directly on each render pass, and the slot runtime diffs only the flat array of dynamic values.
 - **No `<Show>` or `<For>`:** Plain `if / else` and `items.map((item) => <Row key={item.id} ... />)` work natively.
 - **No manual `ctx.refresh()` for child callbacks:** Any `on*` function prop passed to a child component is automatically wrapped with the parent's microtask scheduler.
 
-### Concise Single-View Shorthand (`return () => <JSX />`)
+### Multi-Phase Generator Loops (`for (props of ctx) { yield ... }`)
 
-When a component runs setup once and renders a single reactive template for the rest of its life, you can **return a render closure** instead of writing `for (props of ctx) { yield ... }`. This works identically in `function`, `function*`, and `async function*` components:
+When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](https://github.com/fierstdev/blokd/blob/v1.3.0-beta.1/docs/guides/03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
 
 ```tsx
-export function* Counter(props: { start?: number; label?: string }) {
+export function* SteppingCounter(
+  props: { start?: number; label?: string },
+  ctx: Ctx<{ start?: number; label?: string }>,
+) {
   let count = props.start ?? 0;
 
-  // `props` is a live read-through Proxy — `props.label` is always fresh when parents re-render!
-  return () => (
-    <button onClick={() => count++}>
-      {props.label ?? 'Clicks'}: {count} (2× = {count * 2})
-    </button>
-  );
+  try {
+    for (props of ctx) {
+      yield (
+        <button onClick={() => count++}>
+          {props.label ?? 'Clicks'}: {count}
+        </button>
+      );
+    }
+  } finally {
+    console.log('Unmounted via gen.return()');
+  }
 }
 ```
 
-Use `for (props of ctx) { yield ... }` when your component branches across distinct lifecycle phases or delegates sub-flows with `yield*`, and use `return () => <JSX />` whenever setup + a single reactive view is cleaner. Both compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
+Both `return () => (<JSX />)` and `for (props of ctx) { yield <JSX />; }` compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
 
 ---
 
@@ -209,16 +217,15 @@ Use `for (props of ctx) { yield ... }` when your component branches across disti
 ```tsx
 export function* SearchBox() {
   let query = '';
-  for (;;) {
-    yield (
-      <div>
-        <input bind:value={query} placeholder="Search..." />
-        <button disabled={!query.trim()} onClick={() => (query = '')}>
-          Clear
-        </button>
-      </div>
-    );
-  }
+
+  return () => (
+    <div>
+      <input bind:value={query} placeholder="Search..." />
+      <button disabled={!query.trim()} onClick={() => (query = '')}>
+        Clear
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -232,7 +239,7 @@ Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}`
 
 ## 4. Shared Cross-Component State (`signal()`)
 
-When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` automatically subscribes that generator:
+When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` render closure or yield loop automatically subscribes that component:
 
 ```tsx
 import { signal } from '@fierst/blokd';
@@ -240,10 +247,8 @@ import { signal } from '@fierst/blokd';
 export const step = signal(1);
 
 export function* StepDisplay() {
-  for (;;) {
-    // Automatically wakes up whenever step.set(...) is called anywhere
-    yield <span>Current step: +{step()}</span>;
-  }
+  // Automatically wakes up whenever step.set(...) is called anywhere
+  return () => <span>Current step: +{step()}</span>;
 }
 ```
 
@@ -559,20 +564,16 @@ Blokd eliminates the split between "framework component" and "Web Component." Yo
 ## 1. Write Once, Mount Anywhere
 
 ```tsx
-import { defineElement, css, type Ctx } from '@fierst/blokd';
+import { defineElement, css } from '@fierst/blokd';
 
-export function* Counter(
-  props: { start?: number; label?: string },
-  ctx: Ctx<{ start?: number; label?: string }>,
-) {
+export function* Counter(props: { start?: number; label?: string }) {
   let count = props.start ?? 0;
-  for (props of ctx) {
-    yield (
-      <button onClick={() => count++}>
-        {props.label ?? 'Clicks'}: {count}
-      </button>
-    );
-  }
+
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count}
+    </button>
+  );
 }
 
 defineElement('blokd-counter', Counter, {
@@ -594,8 +595,8 @@ defineElement('blokd-counter', Counter, {
 ### What `defineElement()` Handles Automatically
 
 - **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`.
-- **JS Property Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML both push fresh props into `for (props of ctx)`.
-- **Automatic Cleanup:** `disconnectedCallback()` calls `gen.return()` and aborts `ctx.signal`, executing your component's `try / finally` block cleanly.
+- **JS Property & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`).
+- **Automatic Cleanup:** `disconnectedCallback()` aborts `ctx.signal`, runs `ctx.onCleanup()` callbacks, and calls `gen.return()` on active generator loops cleanly.
 - **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
 ---
@@ -657,7 +658,7 @@ export function* MeterBar(props: { label: string; initial?: number }) {
 Design-system teams often need components that work inside plain HTML, CMS content, or non-Blokd apps while emitting standard DOM events:
 
 ```tsx
-import { css, defineElement, type Ctx } from '@fierst/blokd';
+import { css, defineElement } from '@fierst/blokd';
 
 const SWATCH_STYLES = css`
   :host {
@@ -679,20 +680,19 @@ const SWATCH_STYLES = css`
   }
 `;
 
-export function* SwatchPicker(
-  props: { colors?: string[]; value?: string },
-  ctx: Ctx<{ colors?: string[]; value?: string }>,
-) {
+export function* SwatchPicker(props: { colors?: string[]; value?: string }) {
   let hostEl: HTMLElement | null = null;
   let selected = props.value ?? '#0071e3';
+  let lastExternalValue = props.value;
 
-  for (props of ctx) {
+  return () => {
     const palette = props.colors ?? ['#0071e3', '#34c759', '#ff9500', '#ff3b30'];
-    if (props.value && props.value !== selected) {
-      selected = props.value;
+    if (props.value !== lastExternalValue) {
+      lastExternalValue = props.value;
+      if (props.value) selected = props.value;
     }
 
-    yield (
+    return (
       <div
         role="radiogroup"
         aria-label="Theme color"
@@ -721,7 +721,7 @@ export function* SwatchPicker(
         ))}
       </div>
     );
-  }
+  };
 }
 
 defineElement('blokd-swatch-picker', SwatchPicker, {
@@ -749,10 +749,10 @@ function Home() {
 }
 
 export function* Profile() {
-  for (;;) {
+  return () => {
     const { id } = useParams<{ id: string }>();
-    yield <h1>User #{id}</h1>;
-  }
+    return <h1>User #{id}</h1>;
+  };
 }
 
 const routes: RouteDef[] = [
@@ -917,21 +917,20 @@ Create `src/components/Panel.blokd.tsx`.
 
 ```tsx
 /** @jsxImportSource @fierst/blokd */
-import type { Ctx, View } from '@fierst/blokd';
+import type { View } from '@fierst/blokd';
 
 type Props = { caption?: View; children?: View };
 
-export function* Panel(props: Props, ctx: Ctx<Props>) {
+export function* Panel(props: Props) {
   let count = 0;
-  for (props of ctx) {
-    yield (
-      <section>
-        <h2>{props.caption}</h2>
-        {props.children}
-        <button onClick={() => count++}>Clicks: {count}</button>
-      </section>
-    );
-  }
+
+  return () => (
+    <section>
+      <h2>{props.caption}</h2>
+      {props.children}
+      <button onClick={() => count++}>Clicks: {count}</button>
+    </section>
+  );
 }
 ```
 

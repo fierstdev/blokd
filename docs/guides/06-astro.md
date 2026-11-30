@@ -17,21 +17,20 @@ Create `src/components/Panel.blokd.tsx`.
 
 ```tsx
 /** @jsxImportSource @fierst/blokd */
-import type { Ctx, View } from '@fierst/blokd';
+import type { View } from '@fierst/blokd';
 
 type Props = { caption?: View; children?: View };
 
-export function* Panel(props: Props, ctx: Ctx<Props>) {
+export function* Panel(props: Props) {
   let count = 0;
-  for (props of ctx) {
-    yield (
-      <section>
-        <h2>{props.caption}</h2>
-        {props.children}
-        <button onClick={() => count++}>Clicks: {count}</button>
-      </section>
-    );
-  }
+
+  return () => (
+    <section>
+      <h2>{props.caption}</h2>
+      {props.children}
+      <button onClick={() => count++}>Clicks: {count}</button>
+    </section>
+  );
 }
 ```
 

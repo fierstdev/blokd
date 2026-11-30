@@ -20,7 +20,7 @@ export function Badge({ text, tone = 'neutral' }: { text: string; tone?: string 
 
 ## 2. Stateful Components (`function*`)
 
-Add `*` to turn any function into a stateful component. Everything **before** `for (props of ctx)` runs once; everything **inside** runs on each update:
+Add `*` to turn any function into a stateful component. Everything **before** `return () => (...)` runs once during setup; the returned render closure runs on every event, prop change, or shared `signal()` update:
 
 ```tsx
 import { type Ctx } from '@fierst/blokd';
@@ -32,54 +32,62 @@ export function* Counter(
   // Setup (runs once)
   let count = props.start ?? 0;
 
-  try {
-    // Render loop (runs on every event, prop change, or shared signal update)
-    for (props of ctx) {
-      const doubled = count * 2; // Always fresh — no computed() needed!
-
-      if (count < 0) {
-        yield <p>Count went negative!</p>;
-        continue;
-      }
-
-      yield (
-        <button onClick={() => count++}>
-          {props.label ?? 'Clicks'}: {count} (2× = {doubled})
-        </button>
-      );
-    }
-  } finally {
-    // Teardown (runs automatically when unmounted via gen.return())
+  // Optional teardown (runs automatically when unmounted)
+  ctx.onCleanup(() => {
     console.log('Counter unmounted');
-  }
+  });
+
+  // Live render closure — `props` is a read-through Proxy so `props.label` is always fresh!
+  return () => {
+    const doubled = count * 2; // Always fresh — no computed() needed!
+
+    if (count < 0) {
+      return <p>Count went negative!</p>;
+    }
+
+    return (
+      <button onClick={() => count++}>
+        {props.label ?? 'Clicks'}: {count} (2× = {doubled})
+      </button>
+    );
+  };
 }
 ```
 
 ### Why There Is No Stale-Closure or Thunk Tax
 
 - **No `()` or `.value`:** `count` is a native `number`.
-- **No `() =>` thunks:** `disabled={!draft.trim()}` is evaluated directly on each yield, and the slot runtime diffs only the flat array of dynamic values.
+- **Live `props` Proxy:** Reading `props.label` inside `return () => (...)` always reads the latest parent prop value without manual synchronization.
+- **No per-attribute `() =>` thunks:** `disabled={!draft.trim()}` is evaluated directly on each render pass, and the slot runtime diffs only the flat array of dynamic values.
 - **No `<Show>` or `<For>`:** Plain `if / else` and `items.map((item) => <Row key={item.id} ... />)` work natively.
 - **No manual `ctx.refresh()` for child callbacks:** Any `on*` function prop passed to a child component is automatically wrapped with the parent's microtask scheduler.
 
-### Concise Single-View Shorthand (`return () => <JSX />`)
+### Multi-Phase Generator Loops (`for (props of ctx) { yield ... }`)
 
-When a component runs setup once and renders a single reactive template for the rest of its life, you can **return a render closure** instead of writing `for (props of ctx) { yield ... }`. This works identically in `function`, `function*`, and `async function*` components:
+When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](./03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
 
 ```tsx
-export function* Counter(props: { start?: number; label?: string }) {
+export function* SteppingCounter(
+  props: { start?: number; label?: string },
+  ctx: Ctx<{ start?: number; label?: string }>,
+) {
   let count = props.start ?? 0;
 
-  // `props` is a live read-through Proxy — `props.label` is always fresh when parents re-render!
-  return () => (
-    <button onClick={() => count++}>
-      {props.label ?? 'Clicks'}: {count} (2× = {count * 2})
-    </button>
-  );
+  try {
+    for (props of ctx) {
+      yield (
+        <button onClick={() => count++}>
+          {props.label ?? 'Clicks'}: {count}
+        </button>
+      );
+    }
+  } finally {
+    console.log('Unmounted via gen.return()');
+  }
 }
 ```
 
-Use `for (props of ctx) { yield ... }` when your component branches across distinct lifecycle phases or delegates sub-flows with `yield*`, and use `return () => <JSX />` whenever setup + a single reactive view is cleaner. Both compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
+Both `return () => (<JSX />)` and `for (props of ctx) { yield <JSX />; }` compile to the exact same slot-patching fast path and support automatic SSR lazy revival.
 
 ---
 
@@ -90,16 +98,15 @@ Use `for (props of ctx) { yield ... }` when your component branches across disti
 ```tsx
 export function* SearchBox() {
   let query = '';
-  for (;;) {
-    yield (
-      <div>
-        <input bind:value={query} placeholder="Search..." />
-        <button disabled={!query.trim()} onClick={() => (query = '')}>
-          Clear
-        </button>
-      </div>
-    );
-  }
+
+  return () => (
+    <div>
+      <input bind:value={query} placeholder="Search..." />
+      <button disabled={!query.trim()} onClick={() => (query = '')}>
+        Clear
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -113,7 +120,7 @@ Use `on:keydown={event => event.key === 'Escape' && event.currentTarget.blur()}`
 
 ## 4. Shared Cross-Component State (`signal()`)
 
-When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` automatically subscribes that generator:
+When multiple components (including Web Components) need to stay in sync, create a `signal()` in a shared module. Reading `step()` inside any `function*` render closure or yield loop automatically subscribes that component:
 
 ```tsx
 import { signal } from '@fierst/blokd';
@@ -121,10 +128,8 @@ import { signal } from '@fierst/blokd';
 export const step = signal(1);
 
 export function* StepDisplay() {
-  for (;;) {
-    // Automatically wakes up whenever step.set(...) is called anywhere
-    yield <span>Current step: +{step()}</span>;
-  }
+  // Automatically wakes up whenever step.set(...) is called anywhere
+  return () => <span>Current step: +{step()}</span>;
 }
 ```
 

@@ -13,7 +13,7 @@ const { version } = JSON.parse(await readFile(new URL('package.json', root), 'ut
 const repository = 'https://github.com/fierstdev/blokd/blob/v' + version + '/';
 const sections = [
   '# Blokd ' + version,
-  'When writing Blokd components, NEVER use React hooks. Keep local state in a generator, receive fresh props with for (props of ctx), and delegate interactive steps with yield*. DOM event handlers schedule a refresh. External subscriptions can call ctx.refresh() and use ctx.onCleanup() to unsubscribe.',
+  'When writing Blokd components, NEVER use React hooks. Keep local state in plain `let` variables inside `function*` and return a reactive view closure `return () => (<JSX />)` (where `props` is a live read-through Proxy and `ctx.onCleanup()` registers teardown), or iterate `for (props of ctx) { yield <JSX />; }` when branching across multi-phase lifecycles or delegating interactive sub-flows with `yield*`. DOM event handlers schedule a refresh automatically; external subscriptions can call `ctx.refresh()`.',
   'Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.',
   'This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](' +
     repository +

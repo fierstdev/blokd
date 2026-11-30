@@ -14,10 +14,10 @@ function Home() {
 }
 
 export function* Profile() {
-  for (;;) {
+  return () => {
     const { id } = useParams<{ id: string }>();
-    yield <h1>User #{id}</h1>;
-  }
+    return <h1>User #{id}</h1>;
+  };
 }
 
 const routes: RouteDef[] = [

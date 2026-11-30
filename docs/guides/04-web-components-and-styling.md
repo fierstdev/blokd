@@ -7,20 +7,16 @@ Blokd eliminates the split between "framework component" and "Web Component." Yo
 ## 1. Write Once, Mount Anywhere
 
 ```tsx
-import { defineElement, css, type Ctx } from '@fierst/blokd';
+import { defineElement, css } from '@fierst/blokd';
 
-export function* Counter(
-  props: { start?: number; label?: string },
-  ctx: Ctx<{ start?: number; label?: string }>,
-) {
+export function* Counter(props: { start?: number; label?: string }) {
   let count = props.start ?? 0;
-  for (props of ctx) {
-    yield (
-      <button onClick={() => count++}>
-        {props.label ?? 'Clicks'}: {count}
-      </button>
-    );
-  }
+
+  return () => (
+    <button onClick={() => count++}>
+      {props.label ?? 'Clicks'}: {count}
+    </button>
+  );
 }
 
 defineElement('blokd-counter', Counter, {
@@ -42,8 +38,8 @@ defineElement('blokd-counter', Counter, {
 ### What `defineElement()` Handles Automatically
 
 - **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`.
-- **JS Property Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML both push fresh props into `for (props of ctx)`.
-- **Automatic Cleanup:** `disconnectedCallback()` calls `gen.return()` and aborts `ctx.signal`, executing your component's `try / finally` block cleanly.
+- **JS Property & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`).
+- **Automatic Cleanup:** `disconnectedCallback()` aborts `ctx.signal`, runs `ctx.onCleanup()` callbacks, and calls `gen.return()` on active generator loops cleanly.
 - **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
 ---
@@ -105,7 +101,7 @@ export function* MeterBar(props: { label: string; initial?: number }) {
 Design-system teams often need components that work inside plain HTML, CMS content, or non-Blokd apps while emitting standard DOM events:
 
 ```tsx
-import { css, defineElement, type Ctx } from '@fierst/blokd';
+import { css, defineElement } from '@fierst/blokd';
 
 const SWATCH_STYLES = css`
   :host {
@@ -127,20 +123,19 @@ const SWATCH_STYLES = css`
   }
 `;
 
-export function* SwatchPicker(
-  props: { colors?: string[]; value?: string },
-  ctx: Ctx<{ colors?: string[]; value?: string }>,
-) {
+export function* SwatchPicker(props: { colors?: string[]; value?: string }) {
   let hostEl: HTMLElement | null = null;
   let selected = props.value ?? '#0071e3';
+  let lastExternalValue = props.value;
 
-  for (props of ctx) {
+  return () => {
     const palette = props.colors ?? ['#0071e3', '#34c759', '#ff9500', '#ff3b30'];
-    if (props.value && props.value !== selected) {
-      selected = props.value;
+    if (props.value !== lastExternalValue) {
+      lastExternalValue = props.value;
+      if (props.value) selected = props.value;
     }
 
-    yield (
+    return (
       <div
         role="radiogroup"
         aria-label="Theme color"
@@ -169,7 +164,7 @@ export function* SwatchPicker(
         ))}
       </div>
     );
-  }
+  };
 }
 
 defineElement('blokd-swatch-picker', SwatchPicker, {
