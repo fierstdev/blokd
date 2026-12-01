@@ -53,6 +53,9 @@ jobs:
       - name: Format, Lint & TypeScript 7 Check
         run: vp check
 
+      - name: Build Production Library (ESM + .d.mts)
+        run: vp pack
+
       - name: Node Unit & SSR Tests
         run: vp test --project=node
 
@@ -62,9 +65,8 @@ jobs:
       - name: Real-Chromium Browser Mode Tests
         run: vp test --project=browser
 
-      - name: Pack & Verify Tarball
+      - name: Verify Tarball
         run: |
-          vp pack
           npm pack --dry-run
           npm run test:package
 

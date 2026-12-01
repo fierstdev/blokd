@@ -28,11 +28,11 @@ jobs:
       - name: Format, Lint & TypeScript 7 Check
         run: vp check
 
-      - name: Node Unit & SSR Tests
-        run: vp test --project=node
-
       - name: Pack Library (ESM + .d.mts)
         run: vp pack
+
+      - name: Node Unit & SSR Tests
+        run: vp test --project=node
 
       - name: Verify Packed SSR on Minimum Node
         run: npm exec --yes --package=node@20.19.0 -- node tests/node-compat.mjs
