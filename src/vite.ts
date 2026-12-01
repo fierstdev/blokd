@@ -63,9 +63,20 @@ export function blokd(options: BlokdPluginOptions = {}) {
     enforce: 'pre' as const,
     // Vite handles remaining TypeScript after Blokd emits the slots.
     config() {
+      const importSource = options.runtimeImport ?? '@fierst/blokd';
       return {
         oxc: {
           jsx: 'preserve' as const,
+        },
+        optimizeDeps: {
+          rolldownOptions: {
+            transform: {
+              jsx: {
+                runtime: 'automatic' as const,
+                importSource,
+              },
+            },
+          },
         },
       };
     },

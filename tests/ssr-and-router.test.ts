@@ -171,7 +171,10 @@ describe('SSR, Spread Attrs, & Production Manifest Lazy Revival', () => {
   it('renders ErrorBoundary fallback during SSR when a child generator throws', () => {
     const _tErr = _tpl('<p class="err"><!--blokd:0--></p>', [{ kind: 'node', path: [0, 0] }]);
     function* Broken() {
-      throw new Error('Generator crashed');
+      const boom = (): never => {
+        throw new Error('Generator crashed');
+      };
+      boom();
       yield null;
     }
 

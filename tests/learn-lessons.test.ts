@@ -16,6 +16,7 @@ describe('Interactive /learn Curriculum & llms.txt', () => {
         const out = compileSandboxCode(lesson[variant]);
         expect(out.compiled.length, `${lesson.id}:${variant} compiled`).toBeGreaterThan(0);
         // Verify valid JS syntax by constructing the Function
+        /* oxlint-disable typescript/no-implied-eval */
         const fn = new Function(
           '_tpl',
           '_slot',

@@ -5,9 +5,11 @@
 //   npx @fierst/blokd my-app
 //   node bin/create.mjs my-app
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const BIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(BIN_DIR, '../template');
@@ -74,13 +76,55 @@ const isMain = (() => {
 })();
 
 export function runCli(args = process.argv.slice(2)) {
-  const force = args.includes('--force');
-  const name = args.find((a) => !a.startsWith('-')) || 'my-blokd-app';
-
   try {
-    const res = scaffoldProject(name, process.cwd(), { force });
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        help: { type: 'boolean', short: 'h' },
+        version: { type: 'boolean', short: 'v' },
+        force: { type: 'boolean' },
+        install: { type: 'boolean', short: 'i' },
+      },
+    });
+
+    if (values.help) {
+      console.log(
+        'Usage: blokd [directory] [-i | --install] [--force]\nCreates my-blokd-app by default. Use -i or --install to run npm install in the new app. Use --force to overwrite existing starter files.',
+      );
+      return;
+    }
+    if (values.version) {
+      console.log(BLOKD_VERSION);
+      return;
+    }
+    if (positionals.length > 1) {
+      throw new Error('Expected one project directory. Quote paths containing spaces.');
+    }
+
+    const name = positionals[0] || 'my-blokd-app';
+    const res = scaffoldProject(name, process.cwd(), { force: Boolean(values.force) });
     console.log(`\nCreated Blokd app "${res.pkgName}" in ${res.targetDir}\n`);
     for (const f of res.created) console.log(`  + ${f}`);
+
+    if (values.install) {
+      console.log('\nInstalling project dependencies with npm...');
+      const child = spawnSync(
+        process.platform === 'win32' ? 'cmd.exe' : 'npm',
+        process.platform === 'win32' ? ['/d', '/c', 'npm.cmd install'] : ['install'],
+        { cwd: res.targetDir, stdio: 'inherit' },
+      );
+      if (child.status !== 0) {
+        if (child.error) console.error(child.error.message);
+        console.error(
+          `Installation did not finish. Your project files are in ${res.targetDir}. Run npm install there to retry.`,
+        );
+        process.exit(child.status ?? 1);
+      }
+      console.log(`\nNext steps:\n  cd ${name}\n  npm run dev\n`);
+      return;
+    }
+
     console.log(`\nNext steps:\n  cd ${name}\n  vp install\n  vp dev\n`);
   } catch (err) {
     console.error(`[create-blokd] ${err.message}`);

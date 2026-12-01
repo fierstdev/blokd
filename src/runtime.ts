@@ -164,7 +164,7 @@ export function signal<T>(initial: T): Signal<T> {
   read.set = (next: T) => {
     if (Object.is(value, next)) return;
     value = next;
-    for (const sub of [...subs]) sub.notify();
+    for (const sub of Array.from(subs)) sub.notify();
   };
   read.update = (fn: (prev: T) => T) => read.set(fn(value));
   return read;
@@ -483,7 +483,7 @@ export function html(strings: TemplateStringsArray, ...values: any[]): SlotView 
     const slots = cached.rawSlots!;
     const template = getTemplateEl(cached);
     const frag = template.content;
-    const bindings: SlotBinding[] = new Array(slots.length);
+    const bindings: SlotBinding[] = Array.from({ length: slots.length });
     const walker = document.createTreeWalker(
       frag,
       NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT,
@@ -526,6 +526,19 @@ export function html(strings: TemplateStringsArray, ...values: any[]): SlotView 
 // 4. Styling Helpers (css`...` Constructable Stylesheet & scope`...` @scope)
 // =============================================================================
 let scopeSeq = 0;
+const scopeSheets: CSSStyleSheet[] = [];
+const liveShadowRoots = new Set<WeakRef<ShadowRoot>>();
+
+function adoptSheetToShadowRoots(sheet: CSSStyleSheet) {
+  for (const ref of Array.from(liveShadowRoots)) {
+    const root = ref.deref();
+    if (!root || !root.host.isConnected) {
+      liveShadowRoots.delete(ref);
+      continue;
+    }
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  }
+}
 
 export function css(strings: TemplateStringsArray, ...values: any[]): CSSStyleSheet {
   const text = strings.reduce((acc, s, i) => acc + s + (i < values.length ? values[i] : ''), '');
@@ -544,7 +557,9 @@ export function scope(strings: TemplateStringsArray, ...values: any[]): string {
       ? `@scope (.${id}) {\n${raw}\n}`
       : `.${id} {\n${raw.replaceAll(':scope', '&')}\n}`;
     sheet.replaceSync(cssText);
+    scopeSheets.push(sheet);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    adoptSheetToShadowRoots(sheet);
   }
   return id;
 }
@@ -752,7 +767,9 @@ function setAttr(
     }
     for (const [k, v] of Object.entries(next)) {
       if (!prevObj || !Object.is(prevObj[k], v)) {
-        el.style.setProperty(toKebab(k), v == null ? '' : String(v));
+        const cssVal =
+          typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
+        el.style.setProperty(toKebab(k), cssVal);
       }
     }
     return;
@@ -903,7 +920,7 @@ function mountSlot(
   }
 
   const states: any[] = compiled.bindings.map(() => ({}));
-  const prevValues: any[] = new Array(values.length).fill(Symbol('init'));
+  const prevValues: any[] = Array.from({ length: values.length }).fill(Symbol('init'));
 
   // Resolve spreads and their sibling attributes as one ordered property set.
   // Diffing separate spreads loses earlier values when a later spread drops a key.
@@ -1180,12 +1197,65 @@ function mountArrayEntry(
     },
     moveBefore(refNode: Node) {
       const p = refNode.parentNode!;
+      const active =
+        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      let restoreFocus = false;
+      let selStart: number | null = null;
+      let selEnd: number | null = null;
+      if (active) {
+        let probe: Node | null = boxStart;
+        while (probe) {
+          if (probe === active || (probe.nodeType === 1 && probe.contains(active))) {
+            restoreFocus = true;
+            try {
+              if (
+                'selectionStart' in active &&
+                typeof (active as HTMLInputElement).selectionStart === 'number'
+              ) {
+                selStart = (active as HTMLInputElement).selectionStart;
+                selEnd = (active as HTMLInputElement).selectionEnd;
+              }
+            } catch {
+              // Ignore input types without selectionStart support.
+            }
+            break;
+          }
+          if (probe === boxEnd) break;
+          probe = probe.nextSibling;
+        }
+      }
       let cur: Node | null = boxStart;
       while (cur) {
         const nxt: Node | null = cur.nextSibling;
-        p.insertBefore(cur, refNode);
+        if (
+          typeof (p as { moveBefore?: (node: Node, child: Node | null) => void }).moveBefore ===
+          'function'
+        ) {
+          try {
+            (p as { moveBefore: (node: Node, child: Node | null) => void }).moveBefore(
+              cur,
+              refNode,
+            );
+          } catch {
+            p.insertBefore(cur, refNode);
+          }
+        } else {
+          p.insertBefore(cur, refNode);
+        }
         if (cur === boxEnd) break;
         cur = nxt;
+      }
+      if (restoreFocus && active && document.activeElement !== active) {
+        active.focus({ preventScroll: true });
+        if (selStart !== null && selEnd !== null && 'setSelectionRange' in active) {
+          try {
+            (active as HTMLInputElement).setSelectionRange(selStart, selEnd);
+          } catch {
+            // Ignore input types without setSelectionRange support.
+          }
+        }
       }
     },
     dispose() {
@@ -1230,7 +1300,7 @@ function getLongestIncreasingSubsequence(arr: ArrayLike<number>): number[] {
   let u = result.length;
   if (u === 0) return [];
   let v = result[u - 1];
-  const out = new Array<number>(u);
+  const out = Array.from<number>({ length: u });
   while (u-- > 0) {
     out[u] = v;
     v = p[v];
@@ -1256,7 +1326,7 @@ function patchArray(anchor: Node, items: readonly any[], state: any, owner: Owne
   }
 
   // Extract unique keys (warn & disambiguate if duplicate keys appear)
-  const newKeys = new Array<unknown>(newLen);
+  const newKeys = Array.from<unknown>({ length: newLen });
   const seenKeys = new Set<unknown>();
   for (let i = 0; i < newLen; i++) {
     let k = getItemKey(items[i], i);
@@ -1274,7 +1344,7 @@ function patchArray(anchor: Node, items: readonly any[], state: any, owner: Owne
 
   // Fast path: initial mount
   if (oldLen === 0) {
-    const mounted = new Array<ArrayEntry>(newLen);
+    const mounted = Array.from<ArrayEntry>({ length: newLen });
     for (let i = 0; i < newLen; i++) {
       mounted[i] = mountArrayEntry(items[i], newKeys[i], anchor, owner);
     }
@@ -1282,7 +1352,7 @@ function patchArray(anchor: Node, items: readonly any[], state: any, owner: Owne
     return;
   }
 
-  const nextEntries = new Array<ArrayEntry>(newLen);
+  const nextEntries = Array.from<ArrayEntry>({ length: newLen });
 
   // 1. Sync common prefix
   let s = 0;
@@ -1393,12 +1463,12 @@ function registerHmr(id: string | undefined, handle: HmrHandle): (() => void) | 
 export function __blokdHmrAccept(moduleUrl: string, nextMod: Record<string, any>) {
   if (!__DEV__ || !hmrRegistry) return;
   const prefix = `${moduleUrl}#`;
-  for (const [id, handles] of [...hmrRegistry.entries()]) {
+  for (const [id, handles] of Array.from(hmrRegistry.entries())) {
     if (!id.startsWith(prefix)) continue;
     const exportName = id.slice(prefix.length);
     const nextFn = nextMod[exportName];
     if (typeof nextFn === 'function') {
-      for (const h of [...handles]) h.replace(nextFn);
+      for (const h of Array.from(handles)) h.replace(nextFn);
     }
   }
 }
@@ -2218,9 +2288,13 @@ export function defineElement<P = any>(
       activeComp = nextComp;
       activeStyles = nextOpts.styles;
       for (const el of instances) {
-        if (options.shadow && activeStyles) {
-          const list = Array.isArray(activeStyles) ? activeStyles : [activeStyles];
-          (el._root as ShadowRoot).adoptedStyleSheets = [...list];
+        if (options.shadow) {
+          const explicit = activeStyles
+            ? Array.isArray(activeStyles)
+              ? activeStyles
+              : [activeStyles]
+            : [];
+          (el._root as ShadowRoot).adoptedStyleSheets = [...scopeSheets, ...explicit];
         }
         el._inst?.dispose();
         el._inst = mountComponent(activeComp, { ...el._props }, el._root, null);
@@ -2230,23 +2304,47 @@ export function defineElement<P = any>(
     _props: Record<string, any> = {};
     _inst: ReturnType<typeof mountComponent> | null = null;
     _root: ShadowRoot | HTMLElement;
+    _shadowRef: WeakRef<ShadowRoot> | null = null;
 
     constructor() {
       super();
       this._root = options.shadow
         ? this.attachShadow({ mode: options.shadow === 'closed' ? 'closed' : 'open' })
         : this;
-      if (options.shadow && activeStyles) {
-        const list = Array.isArray(activeStyles) ? activeStyles : [activeStyles];
-        (this._root as ShadowRoot).adoptedStyleSheets = [...list];
+      if (options.shadow) {
+        const shadowRoot = this._root as ShadowRoot;
+        this._shadowRef = new WeakRef(shadowRoot);
+        const explicit = activeStyles
+          ? Array.isArray(activeStyles)
+            ? activeStyles
+            : [activeStyles]
+          : [];
+        shadowRoot.adoptedStyleSheets = [...scopeSheets, ...explicit];
       }
     }
 
     connectedCallback() {
       instances.add(this);
+      if (this._shadowRef) {
+        liveShadowRoots.add(this._shadowRef);
+        const explicit = activeStyles
+          ? Array.isArray(activeStyles)
+            ? activeStyles
+            : [activeStyles]
+          : [];
+        (this._root as ShadowRoot).adoptedStyleSheets = [...scopeSheets, ...explicit];
+      }
       for (const name of propNames) {
-        if (!(name in this._props) && this.hasAttribute(name)) {
-          this._props[name] = coerceAttr(this.getAttribute(name), schema[name]);
+        if (Object.prototype.hasOwnProperty.call(this, name)) {
+          this._props[name] = (this as any)[name];
+          delete (this as any)[name];
+        }
+        if (!(name in this._props)) {
+          if (this.hasAttribute(name)) {
+            this._props[name] = coerceAttr(this.getAttribute(name), schema[name]);
+          } else if (schema[name] === 'boolean') {
+            this._props[name] = false;
+          }
         }
       }
       this._inst = mountComponent(activeComp, { ...this._props }, this._root, null);
@@ -2259,6 +2357,7 @@ export function defineElement<P = any>(
 
     disconnectedCallback() {
       instances.delete(this);
+      if (this._shadowRef) liveShadowRoots.delete(this._shadowRef);
       this._inst?.dispose();
       this._inst = null;
     }

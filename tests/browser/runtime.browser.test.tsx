@@ -521,7 +521,10 @@ describe('Blokd Real-Browser DOM Runtime', () => {
         ctx.onCleanup(() => late.push('cleanup ' + id));
         yield <p>obsolete</p>;
       } finally {
-        throw new Error('final ' + id);
+        const rethrow = () => {
+          throw new Error('final ' + id);
+        };
+        rethrow();
       }
     }
     function* Host() {

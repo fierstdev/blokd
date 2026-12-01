@@ -7,7 +7,7 @@ import { mergeAstroProps } from './slots.ts';
 
 export interface AstroComponentMetadata {
   displayName?: string;
-  hydrate?: 'load' | 'idle' | 'visible' | 'media' | 'only' | string;
+  hydrate?: 'load' | 'idle' | 'visible' | 'media' | 'only' | (string & {});
   hydrateArgs?: unknown;
   componentUrl?: string;
   componentExport?: { value: string; namespace?: boolean };

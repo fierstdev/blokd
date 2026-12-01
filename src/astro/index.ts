@@ -48,14 +48,14 @@ export function blokdAstro(options: BlokdAstroOptions = {}): AstroIntegration {
   return {
     name: 'blokd',
     hooks: {
-      'astro:config:setup'({ addRenderer, updateConfig }) {
-        addRenderer({
+      'astro:config:setup'(setup) {
+        setup.addRenderer({
           name: 'blokd',
           clientEntrypoint: '@fierst/blokd/astro/client',
           serverEntrypoint: '@fierst/blokd/astro/server',
         });
 
-        updateConfig({
+        setup.updateConfig({
           vite: {
             plugins: [blokdVite(viteOpts)],
             optimizeDeps: {

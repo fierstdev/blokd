@@ -8,7 +8,7 @@ import { mergeAstroProps } from './slots.ts';
 const mountedDisposers = new WeakMap<HTMLElement, () => void>();
 
 export interface AstroClientOptions {
-  client: 'load' | 'idle' | 'visible' | 'media' | 'only' | string;
+  client: 'load' | 'idle' | 'visible' | 'media' | 'only' | (string & {});
 }
 
 export default function hydrateBlokd(element: HTMLElement) {

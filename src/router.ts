@@ -49,18 +49,49 @@ function commitUrl(to: string, transition: boolean) {
   }
 }
 
+function shallowEqualRecord(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) if (a[k] !== b[k]) return false;
+  return true;
+}
+
+function normalizeRouteUrl(to: string): { routeUrl: string; hash: string } {
+  if (typeof window === 'undefined') {
+    const h = to.indexOf('#');
+    return { routeUrl: h === -1 ? to : to.slice(0, h) || '/', hash: h === -1 ? '' : to.slice(h) };
+  }
+  const u = new URL(to, window.location.href);
+  return { routeUrl: `${u.pathname}${u.search}`, hash: u.hash };
+}
+
+function applyScrollPosition(hash: string): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  queueMicrotask(() => {
+    if (hash && hash.length > 1) {
+      const target = document.getElementById(decodeParam(hash.slice(1)));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
+    window.scrollTo?.(0, 0);
+  });
+}
+
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}): void {
   if (typeof window === 'undefined') return;
-  const nav = typeof window !== 'undefined' ? (window as any).navigation : null;
+  const nav = (window as any).navigation ?? null;
   if (nav && typeof nav.navigate === 'function') {
     nav.navigate(to, { history: opts.replace ? 'replace' : 'push' });
     return;
   }
-  if (typeof window !== 'undefined') {
-    if (opts.replace) window.history.replaceState(null, '', to);
-    else window.history.pushState(null, '', to);
-  }
-  commitUrl(to, opts.transition ?? true);
+  const { routeUrl, hash } = normalizeRouteUrl(to);
+  if (opts.replace) window.history.replaceState(null, '', to);
+  else window.history.pushState(null, '', to);
+  commitUrl(routeUrl, opts.transition ?? true);
+  if (!opts.replace) applyScrollPosition(hash);
 }
 
 function decodeParam(value: string) {
@@ -142,12 +173,17 @@ export function* Router(
       const onNavigate = (event: any) => {
         if (!event.canIntercept || event.hashChange || event.downloadRequest || event.formData)
           return;
+        const srcEl = event.sourceElement as HTMLAnchorElement | null | undefined;
+        if (srcEl?.hasAttribute?.('data-blokd-reload')) return;
+        const targetAttr = srcEl?.getAttribute?.('target');
+        if (targetAttr && targetAttr !== '_self') return;
         const dest = new URL(event.destination.url);
         if (dest.origin !== window.location.origin) return;
         const nextUrl = dest.pathname + dest.search;
         event.intercept({
           handler() {
             commitUrl(nextUrl, useTransitions);
+            applyScrollPosition(dest.hash);
           },
         });
       };
@@ -168,12 +204,31 @@ export function* Router(
         )
           return;
         const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-        if (!a || a.target || a.hasAttribute('download') || a.hasAttribute('data-blokd-reload'))
+        if (
+          !a ||
+          (a.target && a.target !== '_self') ||
+          a.hasAttribute('download') ||
+          a.hasAttribute('data-blokd-reload')
+        )
           return;
-        const href = a.getAttribute('href')!;
-        if (!href.startsWith('/') || href.startsWith('//')) return;
+        const rawHref = a.getAttribute('href');
+        if (!rawHref) return;
+        let url: URL;
+        try {
+          url = new URL(a.href, window.location.href);
+        } catch {
+          return;
+        }
+        if (url.origin !== window.location.origin) return;
+        if (
+          url.pathname === window.location.pathname &&
+          url.search === window.location.search &&
+          url.hash
+        ) {
+          return;
+        }
         e.preventDefault();
-        navigate(href, { transition: useTransitions });
+        navigate(`${url.pathname}${url.search}${url.hash}`, { transition: useTransitions });
       };
       window.addEventListener('popstate', onPop);
       document.addEventListener('click', onClick);
@@ -189,7 +244,9 @@ export function* Router(
     const matched = matchRoute(props.routes, activeUrl);
     const params = matched?.params ?? {};
     provide(routeContext, { url: activeUrl, params });
-    if (typeof window !== 'undefined') currentParams.set(params);
+    if (typeof window !== 'undefined' && !shallowEqualRecord(currentParams.peek(), params)) {
+      currentParams.set(params);
+    }
     if (matched) {
       yield _comp(
         matched.route.component,

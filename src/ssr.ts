@@ -31,6 +31,13 @@ function escapeHtml(str: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
+function formatCssScalar(val: unknown): string {
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  return '';
+}
+
 function toKebab(prop: string): string {
   return prop.startsWith('--') ? prop : prop.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
 }
@@ -74,14 +81,16 @@ function applyAttrEntry(
 
   if (name.startsWith('style:')) {
     const prop = toKebab(name.slice(6));
-    if (val != null && val !== '') styles.set(prop, String(val));
+    const cssVal = formatCssScalar(val);
+    if (cssVal !== '') styles.set(prop, cssVal);
     else styles.delete(prop);
     return;
   }
 
   if (name.startsWith('var:')) {
     const prop = '--' + name.slice(4);
-    if (val != null && val !== '') styles.set(prop, String(val));
+    const cssVal = formatCssScalar(val);
+    if (cssVal !== '') styles.set(prop, cssVal);
     else styles.delete(prop);
     return;
   }
@@ -91,7 +100,8 @@ function applyAttrEntry(
     if (val && typeof val === 'object') {
       for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
         const prop = toKebab(k);
-        if (v != null && v !== '') styles.set(prop, String(v));
+        const cssVal = formatCssScalar(v);
+        if (cssVal !== '') styles.set(prop, cssVal);
         else styles.delete(prop);
       }
     } else if (typeof val === 'string') {
@@ -283,6 +293,12 @@ export interface SSROptions {
   _ctxMap?: Record<symbol, any> | null;
   /** @internal shared with nested renders after a streaming boundary resolves */
   _signal?: AbortSignal;
+  /** @internal enclosing ErrorBoundary handler for deferred async stream rejections */
+  _boundaryHandler?: {
+    fallback: (err: unknown, reset: () => void) => View;
+    onError?: (err: unknown) => void;
+    ctx: Record<symbol, any>;
+  };
 }
 
 function serializeStepError(err: unknown): Record<string, unknown> {
@@ -439,6 +455,10 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
       ...opts,
       _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
+      _boundaryHandler:
+        typeof view.p?.fallback === 'function'
+          ? { fallback: view.p.fallback, onError: view.p.onError, ctx: localCtx }
+          : opts._boundaryHandler,
     };
 
     const ctx = makeSsrCtx(view.p);
@@ -505,6 +525,7 @@ export function renderToString(view: View, opts: SSROptions = {}): string {
     } catch (err) {
       renderFailure = err;
       if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
+        view.p.onError?.(err);
         innerHtml = renderToString(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -593,6 +614,10 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
       ...opts,
       _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
+      _boundaryHandler:
+        typeof view.p?.fallback === 'function'
+          ? { fallback: view.p.fallback, onError: view.p.onError, ctx: localCtx }
+          : opts._boundaryHandler,
     };
 
     const ctx = makeSsrCtx(view.p, opts._signal);
@@ -686,6 +711,7 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
     } catch (err) {
       renderFailure = err;
       if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
+        view.p.onError?.(err);
         innerHtml = await renderToStringAsync(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -710,7 +736,7 @@ export async function renderToStringAsync(view: View, opts: SSROptions = {}): Pr
     const parts = templateParts(view, async (i) =>
       wrapSlotNode(i, await renderToStringAsync(view.v[i], opts), opts),
     );
-    return (await Promise.all(parts)).join('');
+    return (await Promise.all(parts.map((part) => Promise.resolve(part)))).join('');
   }
 
   return '';
@@ -832,6 +858,10 @@ async function renderStreamNode(
       ...opts,
       _inIsland: isBoundary ? false : islandSrc ? true : opts._inIsland,
       _ctxMap: localCtx,
+      _boundaryHandler:
+        typeof view.p?.fallback === 'function'
+          ? { fallback: view.p.fallback, onError: view.p.onError, ctx: localCtx }
+          : opts._boundaryHandler,
     };
 
     const ctx = makeSsrCtx(view.p, tracker.signal);
@@ -878,15 +908,53 @@ async function renderStreamNode(
           deferredCleanup = true;
           const isOwnIsland = Boolean(islandSrc);
           const task = (async () => {
+            const ABORTED = Symbol('blokd.stream.aborted');
+            let abortedMidStep = false;
             let lastRaw: unknown = first.value;
             let yieldedCount = 1;
             let send: any = view.p;
             let throwing = false;
             try {
               while (!ctx.signal.aborted) {
-                const step = await _runWithContext(localCtx, () =>
+                const nextStep = _runWithContext(localCtx, () =>
                   throwing ? res.throw(send) : res.next(send),
                 );
+                void nextStep.catch(() => {});
+                const step = await new Promise<IteratorResult<any, any> | typeof ABORTED>(
+                  (resolve, reject) => {
+                    let settled = false;
+                    const onAbort = () => {
+                      queueMicrotask(() => {
+                        if (!settled) {
+                          settled = true;
+                          resolve(ABORTED);
+                        }
+                      });
+                    };
+                    if (ctx.signal.aborted) onAbort();
+                    else ctx.signal.addEventListener('abort', onAbort, { once: true });
+                    nextStep.then(
+                      (val) => {
+                        if (!settled) {
+                          settled = true;
+                          ctx.signal.removeEventListener('abort', onAbort);
+                          resolve(val);
+                        }
+                      },
+                      (err) => {
+                        if (!settled) {
+                          settled = true;
+                          ctx.signal.removeEventListener('abort', onAbort);
+                          reject(err);
+                        }
+                      },
+                    );
+                  },
+                );
+                if (step === ABORTED) {
+                  abortedMidStep = true;
+                  break;
+                }
                 throwing = false;
                 send = view.p;
                 if (step.done) {
@@ -940,9 +1008,14 @@ async function renderStreamNode(
               tracker.emit(buildSwapChunk(id, resolvedHtml, tracker.nonce, patch));
             } catch (err) {
               renderFailure = err;
-              if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
+              const ownFallback =
+                typeof view.p?.fallback === 'function'
+                  ? { fallback: view.p.fallback, onError: view.p.onError, ctx: localCtx }
+                  : opts._boundaryHandler;
+              if (!isControlFlowSignal(err) && ownFallback) {
+                ownFallback.onError?.(err);
                 const errHtml = await renderToStringAsync(
-                  _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
+                  _runWithContext(ownFallback.ctx, () => ownFallback.fallback(err, () => {})),
                   childOpts,
                 );
                 tracker.emit(buildSwapChunk(id, errHtml, tracker.nonce));
@@ -952,7 +1025,13 @@ async function renderStreamNode(
             } finally {
               ctx.abort();
               try {
-                await res.return?.(undefined);
+                if (abortedMidStep) {
+                  if (typeof res.return === 'function') {
+                    void Promise.resolve(res.return(undefined)).catch(() => {});
+                  }
+                } else {
+                  await res.return?.(undefined);
+                }
               } finally {
                 await ctx.dispose(true, renderFailure);
               }
@@ -1000,6 +1079,7 @@ async function renderStreamNode(
     } catch (err) {
       renderFailure = err;
       if (!isControlFlowSignal(err) && typeof view.p?.fallback === 'function') {
+        view.p.onError?.(err);
         innerHtml = await renderStreamNode(
           _runWithContext(localCtx, () => view.p.fallback(err, () => {})),
           childOpts,
@@ -1033,7 +1113,7 @@ async function renderStreamNode(
     const parts = templateParts(view, async (i) =>
       wrapSlotNode(i, await renderStreamNode(view.v[i], opts, tracker), opts),
     );
-    return (await Promise.all(parts)).join('');
+    return (await Promise.all(parts.map((part) => Promise.resolve(part)))).join('');
   }
 
   return '';

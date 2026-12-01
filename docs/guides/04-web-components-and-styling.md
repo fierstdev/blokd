@@ -37,8 +37,8 @@ defineElement('blokd-counter', Counter, {
 
 ### What `defineElement()` Handles Automatically
 
-- **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`.
-- **JS Property & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`).
+- **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`. Omitted `'boolean'` attributes default to `false` (rather than `undefined`) so boolean checks remain predictable.
+- **JS Property, Late Registration & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`). Even if an element is created and assigned own properties _before_ `defineElement()` registers its tag name, `connectedCallback()` upgrades those pre-set own properties automatically.
 - **Automatic Cleanup:** `disconnectedCallback()` aborts `ctx.signal`, runs `ctx.onCleanup()` callbacks, and calls `gen.return()` on active generator loops cleanly.
 - **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
@@ -46,7 +46,7 @@ defineElement('blokd-counter', Counter, {
 
 ## 2. Styling: `@scope` vs. Shadow DOM
 
-- **Light DOM (`scope`):** Ideal for app-level UI where global typography and CSS custom properties (`--surface`, `--text`) should cascade naturally while preventing component classes from leaking out.
+- **Light DOM (`scope`):** Ideal for app-level UI where global typography and CSS custom properties (`--surface`, `--text`) should cascade naturally while preventing component classes from leaking out. `scope` uses native CSS `@scope (.cls)` and falls back automatically to nested selector rules (`.cls { ... }`) on engines without `CSSScopeRule`.
   ```tsx
   import { scope } from '@fierst/blokd';
 
@@ -64,7 +64,7 @@ defineElement('blokd-counter', Counter, {
     );
   }
   ```
-- **Shadow DOM (`css` or CSS Module Scripts):** Ideal for portable Web Components (`defineElement(..., { shadow: true, styles })`) where strict style encapsulation is desired.
+- **Shadow DOM (`css` or CSS Module Scripts):** Ideal for portable Web Components (`defineElement(..., { shadow: true | 'open' | 'closed', styles })`) where strict style encapsulation is desired. Any active `scope` stylesheets (`CSSStyleSheet`) are also automatically adopted into `defineElement()` shadow roots (alongside explicit `styles`) so `scope`-styled components work seamlessly inside Shadow DOM without bleeding styles into the host document.
   - Note on SSR: `scope` generates deterministic class names on both server and client and attaches `document.adoptedStyleSheets` in the browser. When zero-FOUC styling is required on the very first server-rendered paint before JS runs, pair your components with an external `.css` stylesheet linked in `<head>`.
 
 ---

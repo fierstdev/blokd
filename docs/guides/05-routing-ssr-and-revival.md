@@ -38,7 +38,7 @@ export function App(props: { url?: string }) {
 }
 ```
 
-With a mounted browser router, eligible same-origin links use client navigation. Without JavaScript, a link makes an ordinary request to the server. Configure the server to handle each route and pass its request URL to the server-rendered router. Omit the controlled url prop when mounting a client router that should follow browser navigation.
+With a mounted browser router, eligible same-origin links use client navigation and scroll to any URL `#hash` target (or `(0, 0)` on route changes). Both Navigation API and History API fallback skip client interception for `download` links, non-`_self` `target` links (`_blank`, `_parent`, `_top`, named frames), `data-blokd-reload`, modifier clicks (`metaKey`, `ctrlKey`, `shiftKey`, `altKey`, or non-primary mouse buttons), external origins, and same-document `#hash` anchors. Without JavaScript, a link makes an ordinary request to the server. Configure the server to handle each route and pass its request URL to the server-rendered router. Omit the controlled url prop when mounting a client router that should follow browser navigation.
 
 Literal paths, named segments such as `/users/:id`, and wildcards work with the fallback matcher. Route parameters are decoded when possible. A malformed percent escape keeps the captured text available to the route.
 
@@ -54,8 +54,8 @@ You never wrap components in `island()`, `$`, or `client:visible`. When `@fierst
 
 On page load, the delegated listener from `@fierst/blokd/revive` runs:
 
-1. Hovering (`pointerenter`) or focusing (`focusin`) inside an island preloads its ES module via `<link rel="modulepreload">`.
-2. A first `keydown`, `click`, `input`, `change`, or `submit` wakes the island. Blokd claims the existing DOM and preserves typed input. A deferred native form submission runs browser validation and gives the component's submit handler the original submit button and the opportunity to cancel.
+1. Hovering (`pointerenter`) or focusing (`focusin`) inside an island preloads its ES module via `<link rel="modulepreload">` without waking the island.
+2. Only `keydown`, `click`, `input`, `change`, and `submit` trigger delegated lazy activation (high-frequency pointer/scroll events are intentionally not queued). On the first matching event, Blokd claims the existing DOM, preserves typed input, and replays the interaction. A deferred native form submission runs browser validation and gives the component's submit handler the original submit button and the opportunity to cancel.
 3. To wake a component before interaction, place `data-blokd-eager` on the emitted element that carries `data-blokd-src`.
 
 ---
@@ -142,7 +142,7 @@ Meta-frameworks and custom nested routers can mark layout slot components with `
 
 ## 3. Recovering Closed Generators with `<ErrorBoundary>`
 
-In JavaScript, an uncaught error permanently closes a generator (`done: true`). Wrap subtrees in `<ErrorBoundary>` so calling `reset()` mounts a brand-new generator instance cleanly:
+In JavaScript, an uncaught error permanently closes a generator (`done: true`). Wrap subtrees in `<ErrorBoundary>` so calling `reset()` mounts a brand-new generator instance cleanly. On the server, `<ErrorBoundary>` also catches `async function*` rejections during `renderToStringAsync` and out-of-order `renderToStream` swaps (both before and after the initial shell flush), invoking `onError(err)` and emitting a fallback replacement without crashing the HTTP stream:
 
 ```tsx
 import { ErrorBoundary } from '@fierst/blokd';

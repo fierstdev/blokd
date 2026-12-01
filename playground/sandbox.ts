@@ -117,7 +117,10 @@ export function mountSandbox(source: string, container: HTMLElement): SandboxMou
 
     const scopeKeys = Object.keys(RUNTIME_SCOPE);
     const scopeVals = Object.values(RUNTIME_SCOPE);
+    // Intentional interactive playground evaluator running user lesson snippets.
+    /* oxlint-disable typescript/no-implied-eval */
     const factory = new Function(...scopeKeys, `"use strict";\n${out.executableBody}`);
+    /* oxlint-enable typescript/no-implied-eval */
     const AppComp = factory(...scopeVals);
 
     if (typeof AppComp !== 'function') {
