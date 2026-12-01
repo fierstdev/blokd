@@ -1,6 +1,6 @@
 {
   "name": "@fierst/blokd",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Browser-native, zero-VDOM web framework by Fierst LLC powered by Generator Components (function*), Slot-Compiled Templates, Unified Web Components, and Automatic Lazy Revival — built on Vite+.",
   "keywords": [
     "astro",

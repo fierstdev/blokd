@@ -4,6 +4,15 @@ All notable changes to **Blokd** are documented in this file. The format follows
 
 ---
 
+## [1.4.0] - 2026-12-01
+
+- **Runtime Ownership & Strict Lifecycle (`BLK-001`):** Hardened signal subscription/disposal, nested effect cleanup, and generator frame ownership.
+- **JSX & Compiler Correctness (`BLK-002`):** Verified Vite JSX transform source fidelity, dynamic slot patching, and event/attribute semantics.
+- **Async Streaming, ErrorBoundary & Suspense (`BLK-003`):** Added streaming `<ErrorBoundary>` SSR rejection recovery and cancellation handling.
+- **SSR `claim()` & Lazy Revival (`BLK-004`):** Hardened `data-blokd-revive`, single-event first-click revival, and `blokd:revival-error` diagnostics.
+- **Web Components, Forms & Router (`BLK-005`):** Added Shadow DOM `@scope` `CSSScopeRule` styling support, `<form>` reset/Control binding fixes, and `data-blokd-reload` native navigation escape hatch.
+- **CLI & Handbook (`BLK-006`):** Added `--version` and `--force` flags to `bin/create.mjs` and updated `llms.txt` + API docs.
+
 ## [1.3.0] - 2026-11-30
 
 - **Live Render Closure Shorthand (`return () => <JSX />`) & Live `props` Proxy:** `function`, `function*`, and `async function*` components can now `return (props) => <JSX />` directly for single-view reactive state without `for (props of ctx)` boilerplate. `mountComponent()` wraps the initial `props` object in a lightweight read-through `Proxy` so `props.x` inside returned closures always reads the latest parent props across updates. Exported plain functions returning closures are automatically promoted to revivable SSR islands.

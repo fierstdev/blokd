@@ -1,10 +1,10 @@
-# Blokd 1.3.0
+# Blokd 1.4.0
 
 When writing Blokd components, NEVER use React hooks. Keep local state in plain `let` variables inside `function*` and return a reactive view closure `return () => (<JSX />)` (where `props` is a live read-through Proxy and `ctx.onCleanup()` registers teardown), or iterate `for (props of ctx) { yield <JSX />; }` when branching across multi-phase lifecycles or delegating interactive sub-flows with `yield*`. DOM event handlers schedule a refresh automatically; external subscriptions can call `ctx.refresh()`.
 
 Blokd is a browser-native UI framework. Write a function for a view derived from props, a synchronous generator for interactive local state, and a finite async generator for loading and resolved views. Use JSX with the Blokd Vite plugin or tagged HTML in JavaScript.
 
-This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.3.0/docs/README.md).
+This handbook contains the complete application guides followed by the API reference. For design history, see the [architecture decisions](https://github.com/fierstdev/blokd/blob/v1.4.0/docs/README.md).
 
 # 01. Getting Started with Blokd (Vite+)
 
@@ -183,7 +183,7 @@ export function* Counter(
 
 ### Multi-Phase Generator Loops (`for (props of ctx) { yield ... }`)
 
-When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](https://github.com/fierstdev/blokd/blob/v1.3.0/docs/guides/03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
+When a component branches across distinct lifecycle stages or delegates interactive sub-workflows with `yield*` (see [Guide 03](https://github.com/fierstdev/blokd/blob/v1.4.0/docs/guides/03-composable-ui-flows.md)), iterate `for (props of ctx)` and `yield` views directly—using native `try / finally` for unmount cleanup:
 
 ```tsx
 export function* SteppingCounter(
@@ -595,7 +595,7 @@ defineElement('blokd-counter', Counter, {
 ### What `defineElement()` Handles Automatically
 
 - **Typed Attribute Coercion:** Declaring `{ start: 'number', open: 'boolean', config: 'json' }` parses HTML string attributes before passing them into `Counter`—your component never writes `Number(props.start)`. Omitted `'boolean'` attributes default to `false` (rather than `undefined`) so boolean checks remain predictable.
-- **JS Property, Late Registration & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`). Even if an element is created and assigned own properties *before* `defineElement()` registers its tag name, `connectedCallback()` upgrades those pre-set own properties automatically.
+- **JS Property, Late Registration & Live Proxy Sync:** Setting `el.label = 'Score'` in JavaScript or `el.setAttribute('label', 'Score')` in HTML updates `props.label` automatically inside `return () => (...)` (or `for (props of ctx)`). Even if an element is created and assigned own properties _before_ `defineElement()` registers its tag name, `connectedCallback()` upgrades those pre-set own properties automatically.
 - **Automatic Cleanup:** `disconnectedCallback()` aborts `ctx.signal`, runs `ctx.onCleanup()` callbacks, and calls `gen.return()` on active generator loops cleanly.
 - **Shared Signals Work Across Shadow Boundaries:** If `Counter` reads a shared `signal()`, updating that signal wakes up both `<Counter />` and `<blokd-counter>` simultaneously.
 
